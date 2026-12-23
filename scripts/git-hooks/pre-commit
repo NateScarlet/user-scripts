@@ -1,8 +1,26 @@
 #!/bin/sh
-# 提交前重建构建产物并加入本次提交，避免忘记提交与源码对应的 dist。
+# 提交前自动格式化并重建构建产物，避免忘记提交与源码对应的 dist。
 # 由 scripts/init-git-hooks.ts 设置 core.hooksPath 后生效。
 
 set -e
+
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+echo "[pre-commit] 格式化..."
+pnpm format
+
+# 把本次提交涉及的文件按格式化后的内容重新暂存
+set --
+git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '\.(c?js|jsx|mjs|ts|tsx|mts|cts|jsonc?|json5|css|scss|less|pcss|postcss|graphqls?|gql|toml|ya?ml|md|markdown|html?|vue|astro|svelte|mdx|hbs|handlebars|mjml)$' \
+  > "$tmp" || true
+while IFS= read -r file; do
+  set -- "$@" "$file"
+done < "$tmp"
+if [ "$#" -gt 0 ]; then
+  git add -- "$@"
+fi
 
 echo "[pre-commit] 重建构建产物..."
 pnpm build
