@@ -32,7 +32,8 @@
     "build": "cross-env NODE_OPTIONS=\"--loader ts-node/esm --no-warnings\" gulp build",
     "dev": "cross-env NODE_OPTIONS=\"--loader ts-node/esm --no-warnings\" gulp dev",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "check": "svelte-check --workspace src && oxlint --fix && oxfmt"
+    "check": "svelte-check --workspace src && oxlint --fix && oxfmt",
+    "hooks:init": "cross-env NODE_OPTIONS=\"--loader ts-node/esm --no-warnings\" node scripts/init-git-hooks.ts"
   },
   "author": "NateScarlet",
   "license": "MIT",

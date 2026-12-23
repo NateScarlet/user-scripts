@@ -1,0 +1,10 @@
+#!/bin/sh
+# 提交前重建构建产物并加入本次提交，避免忘记提交与源码对应的 dist。
+# 由 scripts/init-git-hooks.ts 设置 core.hooksPath 后生效。
+
+set -e
+
+echo "[pre-commit] 重建构建产物..."
+pnpm build
+
+git add dist src/bilibili.com/style.css

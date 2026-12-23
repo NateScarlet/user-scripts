@@ -12,7 +12,7 @@
 // @include	 https://t.bilibili.com/*
 // @include	 https://message.bilibili.com/*
 // @run-at   document-start
-// @version   2026.12.23+045fec5f
+// @version   2026.12.23+4cf16181
 // ==/UserScript==
 
 "use strict";
@@ -5660,6 +5660,9 @@ ${component_stack}
       this.stop = () => {
         this.active?.dispose();
       };
+      this.dispose = () => {
+        this.stop();
+      };
       this.options = createOptions(...options);
       this.start();
     }
@@ -5712,9 +5715,6 @@ ${component_stack}
     }
     get isRunning() {
       return this.active?.disposed === false;
-    }
-    dispose() {
-      this.stop();
     }
   };
 
@@ -6768,25 +6768,7 @@ ${component_stack}
   }
 
   // src/bilibili.com/components/SettingsDrawer/VideoListSettings.svelte
-  var root4 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">视频列表</h2> <div class="space-y-4"><div class="space-y-3"><label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许广告（非视频）</span></label> <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许推广</span></label></div> <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">时长限制</h3> <div class="grid grid-cols-2 gap-3"><label><div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最短（含）</div> <input class="
-              w-full px-3 py-2 bg-white dark:bg-gray-800
-              border border-gray-300 dark:border-gray-700 rounded-lg
-              focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-              text-gray-900 dark:text-gray-100 placeholder-gray-400
-              text-sm
-            " type="text" placeholder="HH:MM:SS"/></label> <label><div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最长（不含）</div> <input class="
-              w-full px-3 py-2 bg-white dark:bg-gray-800
-              border border-gray-300 dark:border-gray-700 rounded-lg
-              focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-              text-gray-900 dark:text-gray-100 placeholder-gray-400
-              text-sm
-            " type="text" placeholder="HH:MM:SS"/></label></div></div> <div class="space-y-2"><label class="block text-sm font-semibold text-gray-900 dark:text-gray-100">排除关键词 <span class="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">每行一个，不区分大小写</span></label> <textarea class="
-          w-full px-3 py-2 bg-white dark:bg-gray-800
-          border border-gray-300 dark:border-gray-700 rounded-lg
-          focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-          text-gray-900 dark:text-gray-100 placeholder-gray-400
-          min-h-[100px] resize-y
-        " placeholder="输入关键词..."></textarea> <div class="text-xs text-gray-500 dark:text-gray-400">不显示标题含这些关键词的视频。</div></div></div></section>`);
+  var root4 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">视频列表</h2> <div class="space-y-4"><div class="space-y-3"><label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许广告（非视频）</span></label> <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许推广</span></label></div> <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">时长限制</h3> <div class="grid grid-cols-2 gap-3"><label><div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最短（含）</div> <input class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 text-sm" type="text" placeholder="HH:MM:SS"/></label> <label><div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最长（不含）</div> <input class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 text-sm" type="text" placeholder="HH:MM:SS"/></label></div></div> <div class="space-y-2"><label class="block text-sm font-semibold text-gray-900 dark:text-gray-100">排除关键词 <span class="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">每行一个，不区分大小写</span></label> <textarea class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 min-h-[100px] resize-y" placeholder="输入关键词..."></textarea> <div class="text-xs text-gray-500 dark:text-gray-400">不显示标题含这些关键词的视频。</div></div></div></section>`);
   function VideoListSettings2($$anchor, $$props) {
     push($$props, true);
     const $videoListSettings = () => store_get(videoListSettings_default, "$videoListSettings", $$stores);
@@ -6911,13 +6893,7 @@ ${component_stack}
   }();
 
   // src/bilibili.com/components/SettingsDrawer/BlockedUserPatternSettings.svelte
-  var root5 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">屏蔽名称匹配的用户</h2> <div class="space-y-2"><div class="relative"><textarea class="
-          w-full px-3 py-2 bg-white dark:bg-gray-800
-          border border-gray-300 dark:border-gray-700 rounded-lg
-          focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-          text-gray-900 dark:text-gray-100 placeholder-gray-400
-          min-h-[100px] resize-y
-        " placeholder="输入匹配规则..."></textarea></div> <div class="text-xs text-gray-500 dark:text-gray-400">每行一个，支持正则表达式。</div></div></section>`);
+  var root5 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">屏蔽名称匹配的用户</h2> <div class="space-y-2"><div class="relative"><textarea class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 min-h-[100px] resize-y" placeholder="输入匹配规则..."></textarea></div> <div class="text-xs text-gray-500 dark:text-gray-400">每行一个，支持正则表达式。</div></div></section>`);
   function BlockedUserPatternSettings($$anchor, $$props) {
     push($$props, true);
     const $blockedUserPatterns = () => store_get(blockedUserPatterns_default, "$blockedUserPatterns", $$stores);
@@ -7097,23 +7073,7 @@ ${component_stack}
 
   // src/bilibili.com/components/SettingsDrawer/PromptDialog.svelte
   var root_22 = from_html(`<label for="dialog-input" class="block text-sm font-medium mb-1"> </label>`);
-  var root_1 = from_html(`<div class="
-      fixed inset-0
-      bg-black/25 dark:bg-white/25 backdrop-blur-sm
-      flex items-center justify-center p-4
-    " role="dialog" aria-modal="true"><div class="
-        bg-white text-black dark:bg-black dark:text-white rounded-lg shadow-xl w-full max-w-lg
-      " role="document"><form><div class="border-b px-4 py-3 flex justify-between items-center"><h3 class="text-lg font-medium"> </h3> <button type="button" class="p-1 rounded-full hover:bg-gray-100 dark:hover:gray-900 transition-colors" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg></button></div> <div class="p-4"><!> <input id="dialog-input" class="
-              w-full p-2 border border-gray-300 dark:bg-gray-800 dark:text-white dark:border-gray-500 rounded-md
-              focus:ring-2 focus:ring-blue-500 focus:border-blue-500
-              focus:outline-none shadow-sm
-            " type="text"/></div> <div class="border-t px-4 py-3 flex justify-end gap-2"><button type="button" class="
-              px-4 py-2 rounded-md text-sm font-medium
-              bg-gray-100 dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors
-            ">取消</button> <button type="submit" class="
-              px-4 py-2 rounded-md text-sm font-medium text-white
-              bg-blue-600 hover:bg-blue-700 transition-colors
-            "> </button></div></form></div></div>`);
+  var root_1 = from_html(`<div class="fixed inset-0 bg-black/25 dark:bg-white/25 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true"><div class="bg-white text-black dark:bg-black dark:text-white rounded-lg shadow-xl w-full max-w-lg" role="document"><form><div class="border-b px-4 py-3 flex justify-between items-center"><h3 class="text-lg font-medium"> </h3> <button type="button" class="p-1 rounded-full hover:bg-gray-100 dark:hover:gray-900 transition-colors" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg></button></div> <div class="p-4"><!> <input id="dialog-input" class="w-full p-2 border border-gray-300 dark:bg-gray-800 dark:text-white dark:border-gray-500 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none shadow-sm" type="text"/></div> <div class="border-t px-4 py-3 flex justify-end gap-2"><button type="button" class="px-4 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors">取消</button> <button type="submit" class="px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"> </button></div></form></div></div>`);
   function PromptDialog($$anchor, $$props) {
     push($$props, true);
     let title = prop($$props, "title", 3, "编辑"), label = prop($$props, "label", 3, ""), value = prop($$props, "value", 15, ""), placeholder = prop($$props, "placeholder", 3, ""), actionText = prop($$props, "actionText", 3, "保存");
@@ -7524,28 +7484,7 @@ ${component_stack}
   delegate(["click"]);
 
   // src/bilibili.com/components/SettingsDrawer/SettingsDrawer.svelte
-  var root_14 = from_html(
-    `<div class="
-      fixed inset-0
-      bg-black/40 backdrop-blur-sm
-      cursor-zoom-out
-      z-50
-    " role="button" tabindex="-1"></div> <div class="
-      fixed inset-y-0 right-0 w-full max-w-screen-2xl
-      bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100
-      shadow-2xl z-50 flex flex-col
-    "><header class="
-        flex-none flex items-center justify-between
-        px-6 py-4
-        border-b border-gray-200 dark:border-gray-800
-      "><h2 class="text-xl font-bold">设置</h2> <button type="button" class="
-          p-2 rounded-full
-          hover:bg-gray-100 dark:hover:bg-gray-800
-          text-gray-500 dark:text-gray-400
-          transition-colors
-        " title="关闭"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg></button></header> <div class="flex-1 overflow-y-auto p-4 lg:p-6 custom-scrollbar"><div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start"><div class="space-y-6 lg:space-y-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div></div> <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mt-6 lg:mt-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div></div> <div class="h-8"></div></div></div>`,
-    1
-  );
+  var root_14 = from_html(`<div class="fixed inset-0 bg-black/40 backdrop-blur-sm cursor-zoom-out z-50" role="button" tabindex="-1"></div> <div class="fixed inset-y-0 right-0 w-full max-w-screen-2xl bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 shadow-2xl z-50 flex flex-col"><header class="flex-none flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800"><h2 class="text-xl font-bold">设置</h2> <button type="button" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 transition-colors" title="关闭"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg></button></header> <div class="flex-1 overflow-y-auto p-4 lg:p-6 custom-scrollbar"><div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start"><div class="space-y-6 lg:space-y-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div></div> <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mt-6 lg:mt-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div></div> <div class="h-8"></div></div></div>`, 1);
   function SettingsDrawer($$anchor, $$props) {
     push($$props, true);
     let isOpen = state(false);
@@ -8239,6 +8178,8 @@ margin-right: 24px;
   function evalInContentScope(javascript) {
     try {
       return JSON.parse(
+        // 需要在页面 content scope 中执行，不能用普通函数替代
+        // oxlint-disable-next-line no-eval
         window.eval(`JSON.stringify(eval(${JSON.stringify(javascript)}))`)
       );
     } catch (err) {
@@ -8889,33 +8830,33 @@ margin-right: 24px;
     constructor() {
       this.placeholder = "搜索";
       this.originalPlaceholder = "";
-    }
-    render() {
-      if (!this.originalPlaceholder && !searchSettings_default.disableNavSuggestion) {
-        return;
-      }
-      const match = document.querySelector(".nav-search-input[placeholder]");
-      if (match instanceof HTMLInputElement) {
-        if (searchSettings_default.disableNavSuggestion) {
-          if (match.placeholder != this.placeholder) {
-            this.originalPlaceholder = match.placeholder;
-            match.placeholder = this.placeholder;
-            const ob = new MutationObserver(() => {
-              if (!searchSettings_default.disableNavSuggestion) {
-                ob.disconnect();
-                return;
-              }
-              if (match.placeholder != this.placeholder) {
-                match.placeholder = this.placeholder;
-              }
-            });
-            ob.observe(match, { attributeFilter: ["placeholder"] });
-          }
-        } else {
-          match.placeholder = this.originalPlaceholder;
-          this.originalPlaceholder = "";
+      this.render = () => {
+        if (!this.originalPlaceholder && !searchSettings_default.disableNavSuggestion) {
+          return;
         }
-      }
+        const match = document.querySelector(".nav-search-input[placeholder]");
+        if (match instanceof HTMLInputElement) {
+          if (searchSettings_default.disableNavSuggestion) {
+            if (match.placeholder != this.placeholder) {
+              this.originalPlaceholder = match.placeholder;
+              match.placeholder = this.placeholder;
+              const ob = new MutationObserver(() => {
+                if (!searchSettings_default.disableNavSuggestion) {
+                  ob.disconnect();
+                  return;
+                }
+                if (match.placeholder != this.placeholder) {
+                  match.placeholder = this.placeholder;
+                }
+              });
+              ob.observe(match, { attributeFilter: ["placeholder"] });
+            }
+          } else {
+            match.placeholder = this.originalPlaceholder;
+            this.originalPlaceholder = "";
+          }
+        }
+      };
     }
   };
 
