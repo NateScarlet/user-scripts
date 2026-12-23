@@ -3,6 +3,7 @@
   import getCurrentTheme from '../../utils/getCurrentTheme';
   import HomePageSettings from './HomePageSettings.svelte';
   import SearchSettings from './SearchSettings.svelte';
+  import DynamicSettings from './DynamicSettings.svelte';
   import VideoListSettings from './VideoListSettings.svelte';
   import BlockedUserPatternSettings from './BlockedUserPatternSettings.svelte';
   import BlockedUsersSettings from './BlockedUsersSettings.svelte';
@@ -96,6 +97,11 @@
             class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"
           >
             <SearchSettings />
+          </div>
+          <div
+            class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"
+          >
+            <DynamicSettings />
           </div>
         </div>
 

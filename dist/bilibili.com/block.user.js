@@ -12,7 +12,7 @@
 // @include	 https://t.bilibili.com/*
 // @include	 https://message.bilibili.com/*
 // @run-at   document-start
-// @version   2026.09.24+be4b7334
+// @version   2026.12.23+045fec5f
 // ==/UserScript==
 
 "use strict";
@@ -856,8 +856,8 @@ ${component_stack}
       this.apply();
       var effects = [];
       var render_effects = [];
-      for (const root16 of root_effects) {
-        __privateMethod(this, _Batch_instances, traverse_effect_tree_fn).call(this, root16, effects, render_effects);
+      for (const root17 of root_effects) {
+        __privateMethod(this, _Batch_instances, traverse_effect_tree_fn).call(this, root17, effects, render_effects);
       }
       if (this.is_deferred()) {
         __privateMethod(this, _Batch_instances, defer_effects_fn).call(this, render_effects);
@@ -1013,9 +1013,9 @@ ${component_stack}
    * @param {Effect[]} effects
    * @param {Effect[]} render_effects
    */
-  traverse_effect_tree_fn = function(root16, effects, render_effects) {
-    root16.f ^= CLEAN;
-    var effect2 = root16.first;
+  traverse_effect_tree_fn = function(root17, effects, render_effects) {
+    root17.f ^= CLEAN;
+    var effect2 = root17.first;
     var pending_boundary = null;
     while (effect2 !== null) {
       var flags2 = effect2.f;
@@ -1100,8 +1100,8 @@ ${component_stack}
           if (queued_root_effects.length > 0) {
             current_batch = batch;
             batch.apply();
-            for (const root16 of queued_root_effects) {
-              __privateMethod(_a3 = batch, _Batch_instances, traverse_effect_tree_fn).call(_a3, root16, [], []);
+            for (const root17 of queued_root_effects) {
+              __privateMethod(_a3 = batch, _Batch_instances, traverse_effect_tree_fn).call(_a3, root17, [], []);
             }
             batch.deactivate();
           }
@@ -3170,7 +3170,7 @@ ${component_stack}
     }
     return false;
   }
-  function schedule_possible_effect_self_invalidation(signal, effect2, root16 = true) {
+  function schedule_possible_effect_self_invalidation(signal, effect2, root17 = true) {
     var reactions = signal.reactions;
     if (reactions === null) return;
     if (!async_mode_flag && current_sources !== null && includes.call(current_sources, signal)) {
@@ -3186,7 +3186,7 @@ ${component_stack}
           false
         );
       } else if (effect2 === reaction) {
-        if (root16) {
+        if (root17) {
           set_signal_status(reaction, DIRTY);
         } else if ((reaction.f & CLEAN) !== 0) {
           set_signal_status(reaction, MAYBE_DIRTY);
@@ -6053,6 +6053,57 @@ ${component_stack}
   }
   delegate(["change"]);
 
+  // src/bilibili.com/models/dynamicSettings.ts
+  var DynamicSettingsModel = class {
+    constructor() {
+      this.value = new GMValue(
+        "dynamicSettings@ae526ab3-f4b3-4906-bdfb-4cbae0c32255",
+        () => ({})
+      );
+      this.subscribe = (run3) => {
+        return this.value.subscribe(run3);
+      };
+    }
+    get blockLotteryResult() {
+      return this.value.get().blockLotteryResult ?? false;
+    }
+    set blockLotteryResult(v) {
+      this.value.set({
+        ...this.value.get(),
+        blockLotteryResult: v || void 0
+      });
+    }
+  };
+  var dynamicSettings = new DynamicSettingsModel();
+  var dynamicSettings_default = dynamicSettings;
+
+  // src/bilibili.com/components/SettingsDrawer/DynamicSettings.svelte
+  var root3 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">动态</h2> <div class="space-y-4"><div class="p-3 -mx-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800/50 transition-colors"><label class="flex items-start gap-3 cursor-pointer group pointer-events-auto"><input type="checkbox" class="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <div><div class="text-gray-900 dark:text-gray-100 font-medium group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">屏蔽开奖结果动态</div> <div class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">隐藏中奖公示，抽奖动态本身不受影响</div></div></label></div></div></section>`);
+  function DynamicSettings($$anchor, $$props) {
+    push($$props, true);
+    const $dynamicSettings = () => store_get(dynamicSettings_default, "$dynamicSettings", $$stores);
+    const [$$stores, $$cleanup] = setup_stores();
+    var section = root3();
+    var div = sibling(child(section), 2);
+    var div_1 = child(div);
+    var label = child(div_1);
+    var input = child(label);
+    remove_input_defaults(input);
+    input.__change = (e) => {
+      dynamicSettings_default.blockLotteryResult = e.currentTarget.checked;
+    };
+    next(2);
+    reset(label);
+    reset(div_1);
+    reset(div);
+    reset(section);
+    template_effect(() => set_checked(input, $dynamicSettings()?.blockLotteryResult ?? false));
+    append($$anchor, section);
+    pop();
+    $$cleanup();
+  }
+  delegate(["change"]);
+
   // src/utils/castDate.ts
   function castDate(v) {
     if (v instanceof Date) {
@@ -6717,7 +6768,7 @@ ${component_stack}
   }
 
   // src/bilibili.com/components/SettingsDrawer/VideoListSettings.svelte
-  var root3 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">视频列表</h2> <div class="space-y-4"><div class="space-y-3"><label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许广告（非视频）</span></label> <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许推广</span></label></div> <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">时长限制</h3> <div class="grid grid-cols-2 gap-3"><label><div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最短（含）</div> <input class="
+  var root4 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">视频列表</h2> <div class="space-y-4"><div class="space-y-3"><label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许广告（非视频）</span></label> <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"/> <span class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors">允许推广</span></label></div> <div class="rounded-xl border border-gray-200 dark:border-gray-700 p-4"><h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">时长限制</h3> <div class="grid grid-cols-2 gap-3"><label><div class="text-xs text-gray-500 dark:text-gray-400 mb-1">最短（含）</div> <input class="
               w-full px-3 py-2 bg-white dark:bg-gray-800
               border border-gray-300 dark:border-gray-700 rounded-lg
               focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
@@ -6754,7 +6805,7 @@ ${component_stack}
       set(excludedKeywordsBuffer, v, true);
       videoListSettings_default.excludeKeywords = v.split("\n");
     }
-    var section = root3();
+    var section = root4();
     var div = sibling(child(section), 2);
     var div_1 = child(div);
     var label = child(div_1);
@@ -6860,7 +6911,7 @@ ${component_stack}
   }();
 
   // src/bilibili.com/components/SettingsDrawer/BlockedUserPatternSettings.svelte
-  var root4 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">屏蔽名称匹配的用户</h2> <div class="space-y-2"><div class="relative"><textarea class="
+  var root5 = from_html(`<section><h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">屏蔽名称匹配的用户</h2> <div class="space-y-2"><div class="relative"><textarea class="
           w-full px-3 py-2 bg-white dark:bg-gray-800
           border border-gray-300 dark:border-gray-700 rounded-lg
           focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
@@ -6878,7 +6929,7 @@ ${component_stack}
       set(blockedUserPatternsBuffer, v, true);
       blockedUserPatterns_default.set(v.split("\n").map((i) => i.trim()).filter((i) => i));
     }
-    var section = root4();
+    var section = root5();
     var div = sibling(child(section), 2);
     var div_1 = child(div);
     var textarea = child(div_1);
@@ -7170,7 +7221,7 @@ ${component_stack}
   // src/bilibili.com/components/SettingsDrawer/BlockedUsersSettings.svelte
   var root_23 = from_html(`<time> </time>`);
   var root_12 = from_html(`<div class="absolute left-0 right-0 h-12 flex items-center bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800/50 last:border-0 group"><div class="w-48 flex-none text-right px-4 text-xs text-gray-500 dark:text-gray-400 font-mono"><!></div> <div class="flex-auto text-center cursor-pointer px-4 truncate font-medium text-gray-900 dark:text-gray-100" role="button"><span class="hover:underline"> </span> <div class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5"> </div></div> <div class="w-64 flex-none flex justify-center items-center space-x-4 opacity-0 group-hover:opacity-100 transition-opacity"><a target="_blank" class="inline-flex items-center text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-xs font-medium"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg> <span>个人空间</span></a> <button type="button" class="inline-flex items-center text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-xs font-medium"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg> <span>取消屏蔽</span></button></div></div>`);
-  var root5 = from_html(`<div class="space-y-4"><h2 class="flex-none text-lg font-bold text-gray-900 dark:text-gray-100">已屏蔽用户 <span class="text-sm font-normal text-gray-500 dark:text-gray-400"> </span></h2> <div class="flex flex-col overflow-hidden max-h-[600px] border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 shadow-sm"><div class="flex-none flex items-center bg-gray-50 dark:bg-gray-950/50 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 h-10 pr-2 border-b border-gray-200 dark:border-gray-800"><div class="w-48 flex-none">屏蔽时间</div> <div class="flex-auto">名称</div> <div class="w-64 flex-none">操作</div></div> <div class="flex-1 overflow-auto relative custom-scrollbar"><div></div></div></div></div> <!>`, 1);
+  var root6 = from_html(`<div class="space-y-4"><h2 class="flex-none text-lg font-bold text-gray-900 dark:text-gray-100">已屏蔽用户 <span class="text-sm font-normal text-gray-500 dark:text-gray-400"> </span></h2> <div class="flex flex-col overflow-hidden max-h-[600px] border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 shadow-sm"><div class="flex-none flex items-center bg-gray-50 dark:bg-gray-950/50 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 h-10 pr-2 border-b border-gray-200 dark:border-gray-800"><div class="w-48 flex-none">屏蔽时间</div> <div class="flex-auto">名称</div> <div class="w-64 flex-none">操作</div></div> <div class="flex-1 overflow-auto relative custom-scrollbar"><div></div></div></div></div> <!>`, 1);
   function BlockedUsersSettings($$anchor, $$props) {
     push($$props, true);
     const $blockedUsers = () => store_get(blockedUsers_default, "$blockedUsers", $$stores);
@@ -7198,7 +7249,7 @@ ${component_stack}
       set(scrollTop, e.target.scrollTop, true);
     }
     let editingItem = state(null);
-    var fragment = root5();
+    var fragment = root6();
     var div = first_child(fragment);
     var h2 = child(div);
     var span = sibling(child(h2));
@@ -7376,7 +7427,7 @@ ${component_stack}
 
   // src/bilibili.com/components/SettingsDrawer/BlockedLiveRoomsSettings.svelte
   var root_13 = from_html(`<div class="absolute left-0 right-0 h-12 flex items-center bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800/50 last:border-0 group"><div class="w-48 flex-none text-right px-4 text-xs text-gray-500 dark:text-gray-400 font-mono"><time> </time></div> <div class="flex-auto text-center truncate px-4 font-medium text-gray-900 dark:text-gray-100"> </div> <div class="w-48 flex-none flex justify-center items-center space-x-4 opacity-0 group-hover:opacity-100 transition-opacity"><a target="_blank" class="inline-flex items-center text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-xs font-medium"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg> <span>前往</span></a> <button type="button" class="inline-flex items-center text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-xs font-medium"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg> <span>取消屏蔽</span></button></div></div>`);
-  var root6 = from_html(`<div class="space-y-4"><h2 class="flex-none text-lg font-bold text-gray-900 dark:text-gray-100">已屏蔽直播间 <span class="text-sm font-normal text-gray-500 dark:text-gray-400"> </span></h2> <div class="flex flex-col overflow-hidden max-h-[600px] border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 shadow-sm"><div class="flex-none flex items-center bg-gray-50 dark:bg-gray-950/50 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 h-10 pr-2 border-b border-gray-200 dark:border-gray-800"><div class="w-48 flex-none">屏蔽时间</div> <div class="flex-auto">所有者</div> <div class="w-48 flex-none">操作</div></div> <div class="flex-1 overflow-auto relative custom-scrollbar"><div></div></div></div></div>`);
+  var root7 = from_html(`<div class="space-y-4"><h2 class="flex-none text-lg font-bold text-gray-900 dark:text-gray-100">已屏蔽直播间 <span class="text-sm font-normal text-gray-500 dark:text-gray-400"> </span></h2> <div class="flex flex-col overflow-hidden max-h-[600px] border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 shadow-sm"><div class="flex-none flex items-center bg-gray-50 dark:bg-gray-950/50 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 h-10 pr-2 border-b border-gray-200 dark:border-gray-800"><div class="w-48 flex-none">屏蔽时间</div> <div class="flex-auto">所有者</div> <div class="w-48 flex-none">操作</div></div> <div class="flex-1 overflow-auto relative custom-scrollbar"><div></div></div></div></div>`);
   function BlockedLiveRoomsSettings($$anchor, $$props) {
     push($$props, true);
     const $blockedLiveRooms = () => store_get(blockedLiveRooms_default, "$blockedLiveRooms", $$stores);
@@ -7403,7 +7454,7 @@ ${component_stack}
     function handleScroll(e) {
       set(scrollTop, e.target.scrollTop, true);
     }
-    var div = root6();
+    var div = root7();
     var h2 = child(div);
     var span = sibling(child(h2));
     var text2 = child(span);
@@ -7492,7 +7543,7 @@ ${component_stack}
           hover:bg-gray-100 dark:hover:bg-gray-800
           text-gray-500 dark:text-gray-400
           transition-colors
-        " title="关闭"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg></button></header> <div class="flex-1 overflow-y-auto p-4 lg:p-6 custom-scrollbar"><div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start"><div class="space-y-6 lg:space-y-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div></div> <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mt-6 lg:mt-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div></div> <div class="h-8"></div></div></div>`,
+        " title="关闭"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6"><path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"></path></svg></button></header> <div class="flex-1 overflow-y-auto p-4 lg:p-6 custom-scrollbar"><div class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start"><div class="space-y-6 lg:space-y-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800"><!></div></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 h-full"><!></div></div> <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mt-6 lg:mt-8"><div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div> <div class="bg-gray-50 dark:bg-gray-900/30 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 min-w-0"><!></div></div> <div class="h-8"></div></div></div>`,
     1
   );
   function SettingsDrawer($$anchor, $$props) {
@@ -7532,26 +7583,30 @@ ${component_stack}
         var node_2 = child(div_6);
         SearchSettings(node_2, {});
         reset(div_6);
-        reset(div_4);
-        var div_7 = sibling(div_4, 2);
+        var div_7 = sibling(div_6, 2);
         var node_3 = child(div_7);
-        VideoListSettings2(node_3, {});
+        DynamicSettings(node_3, {});
         reset(div_7);
-        var div_8 = sibling(div_7, 2);
+        reset(div_4);
+        var div_8 = sibling(div_4, 2);
         var node_4 = child(div_8);
-        BlockedUserPatternSettings(node_4, {});
+        VideoListSettings2(node_4, {});
         reset(div_8);
-        reset(div_3);
-        var div_9 = sibling(div_3, 2);
-        var div_10 = child(div_9);
-        var node_5 = child(div_10);
-        BlockedUsersSettings(node_5, {});
-        reset(div_10);
-        var div_11 = sibling(div_10, 2);
-        var node_6 = child(div_11);
-        BlockedLiveRoomsSettings(node_6, {});
-        reset(div_11);
+        var div_9 = sibling(div_8, 2);
+        var node_5 = child(div_9);
+        BlockedUserPatternSettings(node_5, {});
         reset(div_9);
+        reset(div_3);
+        var div_10 = sibling(div_3, 2);
+        var div_11 = child(div_10);
+        var node_6 = child(div_11);
+        BlockedUsersSettings(node_6, {});
+        reset(div_11);
+        var div_12 = sibling(div_11, 2);
+        var node_7 = child(div_12);
+        BlockedLiveRoomsSettings(node_7, {});
+        reset(div_12);
+        reset(div_10);
         next(2);
         reset(div_2);
         reset(div_1);
@@ -7602,18 +7657,18 @@ ${component_stack}
   var key2 = "36fff111-0148-4cc1-869b-06dfdfc36861";
   var map = /* @__PURE__ */ new WeakMap();
   function obtainStyledShadowRoot(el) {
-    const root16 = map.get(el) ?? el.shadowRoot ?? el.attachShadow({ mode: "closed" });
-    map.set(el, root16);
+    const root17 = map.get(el) ?? el.shadowRoot ?? el.attachShadow({ mode: "closed" });
+    map.set(el, root17);
     obtainHTMLElementByDataKey({
       tag: "style",
       key: key2,
-      parentNode: root16,
+      parentNode: root17,
       onDidCreate: (el2) => {
         el2.innerHTML = style_default;
-        root16.prepend(el2);
+        root17.prepend(el2);
       }
     });
-    return root16;
+    return root17;
   }
 
   // src/utils/randomUUID.ts
@@ -7677,10 +7732,10 @@ ${component_stack}
   var SettingsDrawer2 = _SettingsDrawer;
 
   // src/bilibili.com/components/FullHeaderButton.svelte
-  var root7 = from_html(`<button type="button" class="right-entry__outside"><svg viewBox="2 2 20 20" class="right-entry-icon" style="height: 20px; fill: currentColor;"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg> <span class="right-entry-text">屏蔽</span></button>`);
+  var root8 = from_html(`<button type="button" class="right-entry__outside"><svg viewBox="2 2 20 20" class="right-entry-icon" style="height: 20px; fill: currentColor;"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg> <span class="right-entry-text">屏蔽</span></button>`);
   function FullHeaderButton($$anchor, $$props) {
     push($$props, true);
-    var button = root7();
+    var button = root8();
     button.__click = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -7773,13 +7828,13 @@ ${component_stack}
   }
 
   // src/bilibili.com/components/UserBlockButtonInline.svelte
-  var root8 = from_html(`<span class="h-f-btn"> </span>`);
+  var root9 = from_html(`<span class="h-f-btn"> </span>`);
   function UserBlockButtonInline($$anchor, $$props) {
     push($$props, true);
     const $blockedUsers = () => store_get(blockedUsers_default, "$blockedUsers", $$stores);
     const [$$stores, $$cleanup] = setup_stores();
     let isBlocked = user_derived(() => $blockedUsers() && blockedUsers_default.has($$props.user.id));
-    var span = root8();
+    var span = root9();
     span.__click = (e) => {
       e.stopPropagation();
       blockedUsers_default.toggle({
@@ -7797,13 +7852,13 @@ ${component_stack}
   delegate(["click"]);
 
   // src/bilibili.com/components/UserBlockStatus.svelte
-  var root9 = from_html(`<span> </span>`);
+  var root10 = from_html(`<span> </span>`);
   function UserBlockStatus($$anchor, $$props) {
     push($$props, true);
     const $blockedUsers = () => store_get(blockedUsers_default, "$blockedUsers", $$stores);
     const [$$stores, $$cleanup] = setup_stores();
     let isBlocked = user_derived(() => $blockedUsers() && blockedUsers_default.has($$props.user.id));
-    var span = root9();
+    var span = root10();
     var text2 = child(span, true);
     reset(span);
     template_effect(() => set_text(text2, get(isBlocked) ? "取消屏蔽" : "屏蔽"));
@@ -8007,7 +8062,7 @@ margin-right: 24px;
   }
 
   // src/bilibili.com/components/VideoHoverButton.svelte
-  var root10 = from_html(`<button type="button"><svg viewBox="-3 -1 28 28" class="h-7 fill-current"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></button>`);
+  var root11 = from_html(`<button type="button"><svg viewBox="-3 -1 28 28" class="h-7 fill-current"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></button>`);
   function VideoHoverButton($$anchor, $$props) {
     push($$props, true);
     const $blockedUsers = () => store_get(blockedUsers_default, "$blockedUsers", $$stores);
@@ -8018,7 +8073,7 @@ margin-right: 24px;
     }
     let isBlocked = user_derived(() => $blockedUsers() && blockedUsers_default.has(user().id));
     var $$exports = { setUser };
-    var button = root10();
+    var button = root11();
     button.__click = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -8407,7 +8462,7 @@ margin-right: 24px;
   };
 
   // src/bilibili.com/components/HomePageFloorCardHoverButton.svelte
-  var root11 = from_html(`<button type="button" title="屏蔽此频道的楼层卡片" class="absolute top-2 left-2 rounded-md cursor-pointer text-white bg-[rgba(33,33,33,.8)] z-20 border-none"><svg viewBox="-2 -2 28 28" class="h-7 fill-current"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></button>`);
+  var root12 = from_html(`<button type="button" title="屏蔽此频道的楼层卡片" class="absolute top-2 left-2 rounded-md cursor-pointer text-white bg-[rgba(33,33,33,.8)] z-20 border-none"><svg viewBox="-2 -2 28 28" class="h-7 fill-current"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></button>`);
   function HomePageFloorCardHoverButton($$anchor, $$props) {
     push($$props, true);
     let floorCard = prop($$props, "floorCard", 15);
@@ -8415,7 +8470,7 @@ margin-right: 24px;
       floorCard(f);
     }
     var $$exports = { setFloorCard };
-    var button = root11();
+    var button = root12();
     button.__click = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -8501,10 +8556,10 @@ margin-right: 24px;
   var HomePageFloorCardPatch = _HomePageFloorCardPatch;
 
   // src/bilibili.com/components/MiniHeaderButton.svelte
-  var root12 = from_html(`<div class="item"><span class="name">屏蔽</span></div>`);
+  var root13 = from_html(`<div class="item"><span class="name">屏蔽</span></div>`);
   function MiniHeaderButton($$anchor, $$props) {
     push($$props, true);
-    var div = root12();
+    var div = root13();
     div.__click = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -8600,7 +8655,7 @@ margin-right: 24px;
   }
 
   // src/bilibili.com/components/LiveRoomHoverButton.svelte
-  var root13 = from_html(`<button type="button" style="z-index: 200;"><svg viewBox="0 0 24 24" class="h-8 fill-current"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></button>`);
+  var root14 = from_html(`<button type="button" style="z-index: 200;"><svg viewBox="0 0 24 24" class="h-8 fill-current"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></button>`);
   function LiveRoomHoverButton($$anchor, $$props) {
     push($$props, true);
     const $blockedLiveRooms = () => store_get(blockedLiveRooms_default, "$blockedLiveRooms", $$stores);
@@ -8611,7 +8666,7 @@ margin-right: 24px;
     }
     let isBlocked = user_derived(() => $blockedLiveRooms() && blockedLiveRooms_default.has(room().id));
     var $$exports = { setRoom };
-    var button = root13();
+    var button = root14();
     button.__click = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -8780,10 +8835,10 @@ margin-right: 24px;
   var LiveRoomPatch = _LiveRoomPatch;
 
   // src/bilibili.com/components/LiveHeaderButton.svelte
-  var root14 = from_html(`<div style="display: flex; align-items: center; margin: 0 20px; flex-direction: column; gap: 4px; padding: 12px; font-size: 14px; cursor: pointer; color: inherit;"><svg viewBox="2 2 20 20" style="height: 20px; fill: currentColor;"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg> <span>屏蔽</span></div>`);
+  var root15 = from_html(`<div style="display: flex; align-items: center; margin: 0 20px; flex-direction: column; gap: 4px; padding: 12px; font-size: 14px; cursor: pointer; color: inherit;"><svg viewBox="2 2 20 20" style="height: 20px; fill: currentColor;"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg> <span>屏蔽</span></div>`);
   function LiveHeaderButton($$anchor, $$props) {
     push($$props, true);
-    var div = root14();
+    var div = root15();
     div.__click = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -8865,10 +8920,10 @@ margin-right: 24px;
   };
 
   // src/bilibili.com/components/FullHeaderButton2609.svelte
-  var root15 = from_html(`<div class="v-popover-wrap"><a href="javascript:void(0)" class="right-entry__item-trigger"><div class="trigger-icon-wrap"><svg viewBox="2 2 20 20" class="trigger-icon" style="height: 20px; fill: currentColor;"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></div> <span class="trigger-text">屏蔽</span></a></div>`);
+  var root16 = from_html(`<div class="v-popover-wrap"><a href="javascript:void(0)" class="right-entry__item-trigger"><div class="trigger-icon-wrap"><svg viewBox="2 2 20 20" class="trigger-icon" style="height: 20px; fill: currentColor;"><path fill-rule="evenodd" clip-rule="evenodd"></path></svg></div> <span class="trigger-text">屏蔽</span></a></div>`);
   function FullHeaderButton2609($$anchor, $$props) {
     push($$props, true);
-    var div = root15();
+    var div = root16();
     var a = child(div);
     a.__click = (e) => {
       e.preventDefault();
@@ -8918,12 +8973,42 @@ margin-right: 24px;
   _FullHeaderButton2609.id = `full-header-button-${randomUUID()}`;
   var FullHeaderButton26092 = _FullHeaderButton2609;
 
+  // src/bilibili.com/utils/matchLotteryResult.ts
+  function matchLotteryResult(text2) {
+    const normalized = text2.replace(/\s+/g, "");
+    return /等\d+位同学中奖/.test(normalized) && normalized.includes("已私信通知");
+  }
+
+  // src/bilibili.com/components/LotteryResultPatch.ts
+  var render = () => {
+    const block2 = dynamicSettings_default.blockLotteryResult;
+    document.querySelectorAll(".bili-dyn-item").forEach((item) => {
+      const ownText = item.querySelector('.bili-dyn-content__forw__desc[data-orig="0"]')?.textContent ?? "";
+      const container = item.closest(".bili-dyn-list__item") ?? item;
+      setHTMLElementDisplayHidden(
+        container,
+        block2 && matchLotteryResult(ownText)
+      );
+    });
+  };
+  dynamicSettings_default.subscribe(render);
+  var LotteryResultPatch = class {
+    constructor() {
+      this.render = render;
+    }
+  };
+
   // src/bilibili.com/block.user.ts
   async function createApp() {
     const rawURL = window.location.href;
     const settings = new SettingsDrawer2();
     const navSuggestion = new NavSearchSuggestionPatch();
-    const components = [settings, navSuggestion];
+    const components = [
+      settings,
+      navSuggestion,
+      // 动态列表在多个域名下出现（动态页、空间动态页等），对所有页面生效
+      new LotteryResultPatch()
+    ];
     const user = parseUserURL(rawURL);
     const url = new URL(rawURL);
     let headerButton;

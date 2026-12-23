@@ -12,8 +12,9 @@ function buildScript(watch: boolean) {
 function buildStyle__bilibili(watch: boolean) {
   return function buildStyle__bilibili() {
     return spawn(
-      'npx',
+      'pnpm',
       [
+        'exec',
         'postcss',
         'style.scss',
         '-o',

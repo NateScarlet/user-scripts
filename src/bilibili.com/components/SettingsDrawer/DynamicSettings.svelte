@@ -1,0 +1,35 @@
+<script lang="ts">
+  import dynamicSettings from '../../models/dynamicSettings';
+</script>
+
+<section>
+  <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">动态</h2>
+  <div class="space-y-4">
+    <div
+      class="p-3 -mx-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800/50 transition-colors"
+    >
+      <label
+        class="flex items-start gap-3 cursor-pointer group pointer-events-auto"
+      >
+        <input
+          type="checkbox"
+          class="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 dark:bg-gray-800 dark:border-gray-600"
+          checked={$dynamicSettings?.blockLotteryResult ?? false}
+          onchange={(e) => {
+            dynamicSettings.blockLotteryResult = e.currentTarget.checked;
+          }}
+        />
+        <div>
+          <div
+            class="text-gray-900 dark:text-gray-100 font-medium group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
+          >
+            屏蔽开奖结果动态
+          </div>
+          <div class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            隐藏中奖公示，抽奖动态本身不受影响
+          </div>
+        </div>
+      </label>
+    </div>
+  </div>
+</section>

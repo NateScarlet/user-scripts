@@ -38,6 +38,7 @@ import LiveRoomPatch from './components/LiveRoomListPatch';
 import LiveHeaderButton from './components/LiveHeaderButton';
 import NavSearchSuggestionPatch from './components/NavSearchSuggestionPatch';
 import FullHeaderButton2609 from './components/FullHeaderButton2609';
+import LotteryResultPatch from './components/LotteryResultPatch';
 
 export {};
 
@@ -45,7 +46,12 @@ async function createApp(): Promise<Component> {
   const rawURL = window.location.href;
   const settings = new SettingsDrawer();
   const navSuggestion = new NavSearchSuggestionPatch();
-  const components: Component[] = [settings, navSuggestion];
+  const components: Component[] = [
+    settings,
+    navSuggestion,
+    // 动态列表在多个域名下出现（动态页、空间动态页等），对所有页面生效
+    new LotteryResultPatch(),
+  ];
   const user = parseUserURL(rawURL);
   const url = new URL(rawURL);
 
