@@ -40,8 +40,6 @@ import NavSearchSuggestionPatch from './components/NavSearchSuggestionPatch';
 import FullHeaderButton2609 from './components/FullHeaderButton2609';
 import LotteryResultPatch from './components/LotteryResultPatch';
 
-export {};
-
 async function createApp(): Promise<Component> {
   const rawURL = window.location.href;
   const settings = new SettingsDrawer();

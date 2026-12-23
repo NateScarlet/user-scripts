@@ -51,8 +51,9 @@
         />
         <span
           class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors"
-          >允许广告（非视频）</span
         >
+          允许广告（非视频）
+        </span>
       </label>
       <label class="flex items-center gap-3 cursor-pointer group">
         <input
@@ -65,8 +66,9 @@
         />
         <span
           class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors"
-          >允许推广</span
         >
+          允许推广
+        </span>
       </label>
     </div>
 
@@ -81,13 +83,7 @@
             最短（含）
           </div>
           <input
-            class="
-              w-full px-3 py-2 bg-white dark:bg-gray-800
-              border border-gray-300 dark:border-gray-700 rounded-lg
-              focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-              text-gray-900 dark:text-gray-100 placeholder-gray-400
-              text-sm
-            "
+            class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 text-sm"
             type="text"
             placeholder="HH:MM:SS"
             bind:value={durationGte}
@@ -99,13 +95,7 @@
             最长（不含）
           </div>
           <input
-            class="
-              w-full px-3 py-2 bg-white dark:bg-gray-800
-              border border-gray-300 dark:border-gray-700 rounded-lg
-              focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-              text-gray-900 dark:text-gray-100 placeholder-gray-400
-              text-sm
-            "
+            class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 text-sm"
             type="text"
             placeholder="HH:MM:SS"
             bind:value={durationLt}
@@ -121,18 +111,12 @@
         class="block text-sm font-semibold text-gray-900 dark:text-gray-100"
       >
         排除关键词
-        <span class="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2"
-          >每行一个，不区分大小写</span
-        >
+        <span class="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2">
+          每行一个，不区分大小写
+        </span>
       </label>
       <textarea
-        class="
-          w-full px-3 py-2 bg-white dark:bg-gray-800
-          border border-gray-300 dark:border-gray-700 rounded-lg
-          focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none
-          text-gray-900 dark:text-gray-100 placeholder-gray-400
-          min-h-[100px] resize-y
-        "
+        class="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900 dark:text-gray-100 placeholder-gray-400 min-h-[100px] resize-y"
         placeholder="输入关键词..."
         value={excludedKeywords}
         oninput={(e) => {

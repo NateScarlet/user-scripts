@@ -110,8 +110,8 @@ export async function build(watch = false) {
                   (function* () {
                     for (const i of (function* () {
                       enum CursorPosition {
-                        BEFORE_METADATA,
-                        METADATA,
+                        BEFORE_METADATA = 0,
+                        METADATA = 1,
                       }
                       let pos = CursorPosition.BEFORE_METADATA;
                       let hasVersion = false;

@@ -30,8 +30,9 @@ function buildStyle__bilibili(watch: boolean) {
 }
 
 function buildStyle__niconico() {
+  // TODO: upgrade to tailwind v3
+  // oxlint-disable-next-line no-constant-condition -- 暂时禁用 tailwind 构建，保留下方待恢复的代码
   if (1) {
-    // TODO: upgrade to tailwind v3
     return Promise.resolve();
   }
   return spawn('npx', ['tailwindcss', '-o', 'style.css'], {

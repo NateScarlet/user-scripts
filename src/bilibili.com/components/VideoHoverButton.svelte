@@ -36,7 +36,6 @@
       fill-rule="evenodd"
       clip-rule="evenodd"
       d={isBlocked ? mdiAccountCheckOutline : mdiAccountCancelOutline}
-    >
-    </path>
+    ></path>
   </svg>
 </button>

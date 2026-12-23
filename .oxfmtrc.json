@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "es5",
+  "printWidth": 80,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "dist/**",
+    ".scratch/**",
+    ".trash/**",
+    "node_modules/**",
+    "pnpm-lock.yaml",
+    "src/bilibili.com/style.css",
+    "src/niconico.jp/style.css",
+    "src/niconico.jp/manga-reader.html"
+  ]
+}

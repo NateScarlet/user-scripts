@@ -6,9 +6,9 @@ interface DynamicSettingsValue {
   blockLotteryResult?: boolean;
 }
 
-class DynamicSettingsModel
-  implements Readable<DynamicSettingsValue | undefined>
-{
+class DynamicSettingsModel implements Readable<
+  DynamicSettingsValue | undefined
+> {
   private readonly value = new GMValue<DynamicSettingsValue>(
     'dynamicSettings@ae526ab3-f4b3-4906-bdfb-4cbae0c32255',
     () => ({})

@@ -9,9 +9,9 @@ interface HomePageSettingsValue {
   };
 }
 
-export default new (class HomePageSettings
-  implements Readable<HomePageSettingsValue | undefined>
-{
+export default new (class HomePageSettings implements Readable<
+  HomePageSettingsValue | undefined
+> {
   private readonly value = new GMValue<HomePageSettingsValue>(
     'homePageSettings@cb2f3e6c-a1e5-44de-b618-7715559b02ad',
     () => ({})

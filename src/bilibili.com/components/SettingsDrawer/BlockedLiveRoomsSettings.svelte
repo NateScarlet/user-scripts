@@ -53,10 +53,10 @@
 
 <div class="space-y-4">
   <h2 class="flex-none text-lg font-bold text-gray-900 dark:text-gray-100">
-    已屏蔽直播间 <span
-      class="text-sm font-normal text-gray-500 dark:text-gray-400"
-      >({items.length})</span
-    >
+    已屏蔽直播间
+    <span class="text-sm font-normal text-gray-500 dark:text-gray-400">
+      ({items.length})
+    </span>
   </h2>
 
   <div
@@ -112,8 +112,7 @@
                     clip-rule="evenodd"
                     d={mdiOpenInNew}
                     fill="currentColor"
-                  >
-                  </path>
+                  ></path>
                 </svg>
                 <span>前往</span>
               </a>
@@ -135,8 +134,7 @@
                     clip-rule="evenodd"
                     d={mdiCheck}
                     fill="currentColor"
-                  >
-                  </path>
+                  ></path>
                 </svg>
                 <span>取消屏蔽</span>
               </button>

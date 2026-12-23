@@ -24,9 +24,9 @@
     class="w-full text-gray-500 dark:text-gray-400 text-center m-1"
   >
     {#if $stateStore.disabled}
-       {$stateStore.matchCount} 条视频符合屏蔽规则
+      {$stateStore.matchCount} 条视频符合屏蔽规则
     {:else}
-       已屏蔽 {$stateStore.matchCount} 条视频
+      已屏蔽 {$stateStore.matchCount} 条视频
     {/if}
     <button
       type="button"

@@ -13,13 +13,14 @@
 
 这直接决定「hook `window.fetch`」的方案能否生效。三个独立项目都选择 hook `XMLHttpRequest`：
 
-| 项目 | 做法 |
-|---|---|
+| 项目                                                                                             | 做法                                                                        |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | [twitter-web-exporter](https://github.com/prinsss/twitter-web-exporter)（2.7k★，同类浏览器扩展） | `globalObject.XMLHttpRequest.prototype.open = function (method, url) {...}` |
-| [TwitterMediaHarvest](https://github.com/EltonChou/TwitterMediaHarvest) | 用 `Proxy` 包裹 `XMLHttpRequest.prototype.open` |
-| [OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck) | `XMLHttpRequest = function () {...}` 整体包装 |
+| [TwitterMediaHarvest](https://github.com/EltonChou/TwitterMediaHarvest)                          | 用 `Proxy` 包裹 `XMLHttpRequest.prototype.open`                             |
+| [OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck)                                         | `XMLHttpRequest = function () {...}` 整体包装                               |
 
 源码位置：
+
 - <https://github.com/prinsss/twitter-web-exporter/blob/main/src/core/extensions/manager.ts>（第 109-141 行 `installHttpHooks`）
 - <https://github.com/EltonChou/TwitterMediaHarvest/blob/main/src/injections/injectFetch.ts>（文件名虽叫 injectFetch，实际 hook 的是 XHR）
 - <https://github.com/dimdenGD/OldTweetDeck/blob/main/src/interception.js>（第 2736-2737 行）
@@ -44,10 +45,10 @@
 
 **`TweetDetail` 的路径不是 `data.tweetResult.result.legacy.created_at`**。`tweetResult` 是 `TweetResultByRestId` 的形状。两者不同：
 
-| 接口 | 到推文对象的路径 |
-|---|---|
-| `TweetDetail` | `data.threaded_conversation_with_injections_v2.instructions[]` → 见下 |
-| `TweetResultByRestId` | `data.tweetResult.result` |
+| 接口                  | 到推文对象的路径                                                      |
+| --------------------- | --------------------------------------------------------------------- |
+| `TweetDetail`         | `data.threaded_conversation_with_injections_v2.instructions[]` → 见下 |
+| `TweetResultByRestId` | `data.tweetResult.result`                                             |
 
 `TweetDetail` 内，主推文（focal tweet）位于 `TimelineAddEntries` 指令的 `entries[]` 中：
 
@@ -70,11 +71,13 @@ data.threaded_conversation_with_injections_v2.instructions[]
 <https://github.com/EltonChou/TwitterMediaHarvest/blob/main/src/libs/XApi/parsers/test-data/TweetDetail.json>
 
 该文件为 `threaded_conversation_with_injections_v2` 节点的内容，`instructions[0].entries[0]` 即：
+
 - `entryId` = `"tweet-1915351258162250129"`
 - `content.itemContent.tweet_results.result.__typename` = `"Tweet"`
 - `content.itemContent.tweet_results.result.legacy.created_at` = `"Thu Apr 24 10:25:00 +0000 2025"`
 
 解析代码佐证（三条独立实现路径完全一致）：
+
 - gallery-dl：`tweet = item["tweet_results"]["result"]` → `legacy["created_at"]`
   <https://github.com/mikf/gallery-dl/blob/master/gallery_dl/extractor/twitter.py>（`_pagination_tweets`，约第 2246 行）
 - snscrape：`tweet = result['legacy']` → `tweet['created_at']`
@@ -92,16 +95,17 @@ Thu Apr 24 10:25:00 +0000 2025
 
 **实测样本值**（全部来自真实响应，非构造）：
 
-| 样本 | 值 |
-|---|---|
-| TweetDetail fixture（2025-04-24） | `Thu Apr 24 10:25:00 +0000 2025` |
-| 2026-01 推文样本 | `Mon Jan 19 17:02:39 +0000 2026` |
-| trekhleb 文章中的实例 | `Tue Dec 10 17:41:28 +0000 2024` |
+| 样本                                          | 值                               |
+| --------------------------------------------- | -------------------------------- |
+| TweetDetail fixture（2025-04-24）             | `Thu Apr 24 10:25:00 +0000 2025` |
+| 2026-01 推文样本                              | `Mon Jan 19 17:02:39 +0000 2026` |
+| trekhleb 文章中的实例                         | `Tue Dec 10 17:41:28 +0000 2024` |
 | 用户注册时间（新格式 `user.core.created_at`） | `Sat Mar 10 00:26:24 +0000 2018` |
 
 即你猜测的 `"Wed Oct 10 20:19:24 +0000 2018"` 形态**完全正确**。trekhleb 的 TypeScript 类型定义也标注为 `created_at: string; // 'Tue Dec 10 17:41:28 +0000 2024'`，来源 <https://trekhleb.dev/blog/2024/api-design-x-home-timeline/>。
 
 解析方式（两项目一致）：
+
 - gallery-dl：`dt.parse(legacy["created_at"], "%a %b %d %H:%M:%S %z %Y")`
 - snscrape：`email.utils.parsedate_to_datetime(tweet['created_at'])`
 
@@ -135,19 +139,21 @@ core: { user_results: {...} }     ← 仅此一个键
 
 `legacy.entities.media` 也存在，但它是**截断的**。实测一条 4 图推文：
 
-| 字段 | 元素个数 |
-|---|---|
-| `legacy.entities.media` | **1** |
-| `legacy.extended_entities.media` | **4** |
+| 字段                             | 元素个数 |
+| -------------------------------- | -------- |
+| `legacy.entities.media`          | **1**    |
+| `legacy.extended_entities.media` | **4**    |
 
 样本：<https://github.com/HistoryAtState/twitter/blob/main/import/986300394887438336.json>
 
 X 官方企业版文档也明确说明：
+
 > "Since the media type metadata in the `extended_entities` section correctly indicates the media type ('photo', 'video' or 'animated_gif'), and supports up to 4 photos, it is the preferred metadata source for native media."
 
 来源：<https://docs.x.com/x-api/enterprise-gnip-2.0/fundamentals/data-dictionary>
 
 twitter-web-exporter 的注释同样指出这一点：
+
 > `// Prefer 'extended_entities' over 'entities' for media list.`
 
 <https://github.com/prinsss/twitter-web-exporter/blob/main/src/utils/api.ts>（`extractTweetMedia`，第 271-282 行）
@@ -158,31 +164,31 @@ twitter-web-exporter 的注释同样指出这一点：
 
 **每个 media 对象必有的键：**
 
-| 键 | 类型 | 说明 |
-|---|---|---|
-| `id_str` | string | 纯数字媒体 ID，如 `"1915351241234014213"` |
-| `media_key` | string | 带类型前缀的 ID，如 `"3_1915351241234014213"` |
-| `media_url_https` | string | 图片/缩略图 URL |
-| `type` | string | `"photo"` \| `"video"` \| `"animated_gif"` |
-| `url` | string | t.co 短链 |
-| `display_url` | string | 展示用短链（新版为 `pic.x.com/...`） |
-| `expanded_url` | string | 展开链接，指向推文 `/photo/1` 或 `/video/1` |
-| `indices` | number[2] | 在正文中的位置区间 |
-| `sizes` | object | `large` / `medium` / `small` / `thumb`，各含 `w` / `h` / `resize` |
-| `original_info` | object | `width` / `height` / `focus_rects` |
-| `media_results` | object | `{ result: { media_key: "..." } }` |
+| 键                | 类型      | 说明                                                              |
+| ----------------- | --------- | ----------------------------------------------------------------- |
+| `id_str`          | string    | 纯数字媒体 ID，如 `"1915351241234014213"`                         |
+| `media_key`       | string    | 带类型前缀的 ID，如 `"3_1915351241234014213"`                     |
+| `media_url_https` | string    | 图片/缩略图 URL                                                   |
+| `type`            | string    | `"photo"` \| `"video"` \| `"animated_gif"`                        |
+| `url`             | string    | t.co 短链                                                         |
+| `display_url`     | string    | 展示用短链（新版为 `pic.x.com/...`）                              |
+| `expanded_url`    | string    | 展开链接，指向推文 `/photo/1` 或 `/video/1`                       |
+| `indices`         | number[2] | 在正文中的位置区间                                                |
+| `sizes`           | object    | `large` / `medium` / `small` / `thumb`，各含 `w` / `h` / `resize` |
+| `original_info`   | object    | `width` / `height` / `focus_rects`                                |
+| `media_results`   | object    | `{ result: { media_key: "..." } }`                                |
 
 **常有的键：**
 
-| 键 | 说明 |
-|---|---|
-| `ext_alt_text` | 无障碍替代文本，**可能缺失**（未设置时该键直接不存在） |
-| `ext_media_availability` | `{ status: "Available" \| "Unavailable" }`，删除/受限时用 |
-| `features` | `{ large/medium/small/orig: { faces: [] } }` —— 键名即合法的 `name=` 取值 |
-| `video_info` | 仅 video/animated_gif：`{ aspect_ratio, duration_millis, variants[] }` |
-| `allow_download_status` | `{ allow_download: bool }` |
-| `additional_media_info` | 视频附加信息（`title` / `description` / `monetizable`） |
-| `source_status_id_str` / `source_user_id_str` | 仅转载他人媒体时出现 |
+| 键                                            | 说明                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------- |
+| `ext_alt_text`                                | 无障碍替代文本，**可能缺失**（未设置时该键直接不存在）                    |
+| `ext_media_availability`                      | `{ status: "Available" \| "Unavailable" }`，删除/受限时用                 |
+| `features`                                    | `{ large/medium/small/orig: { faces: [] } }` —— 键名即合法的 `name=` 取值 |
+| `video_info`                                  | 仅 video/animated_gif：`{ aspect_ratio, duration_millis, variants[] }`    |
+| `allow_download_status`                       | `{ allow_download: bool }`                                                |
+| `additional_media_info`                       | 视频附加信息（`title` / `description` / `monetizable`）                   |
+| `source_status_id_str` / `source_user_id_str` | 仅转载他人媒体时出现                                                      |
 
 类型定义参考（完整、且与实测一致）：
 <https://github.com/prinsss/twitter-web-exporter/blob/main/src/types/tweet.ts>（`interface Media`，第 185-239 行）
@@ -203,6 +209,7 @@ media_key  = "13_1263145212760805376"     （X 官方文档示例）
 ```
 
 **`media_key` 的后缀 == 同对象的 `id_str`**（实测 70/70 条完全相等）。所以两者等价：
+
 - `media.id_str` = `"1915351241234014213"`（纯数字）
 - `media.media_key` = `"3_1915351241234014213"`（带前缀）
 
@@ -229,14 +236,14 @@ media_key  = "13_1263145212760805376"     （X 官方文档示例）
 
 **2026-01 真实样本统计**（77 条推文 / 70 个 media 对象）：
 
-| 检查项 | 结果 |
-|---|---|
-| media 对象总数 | 70 |
-| 缺失 `media_key` 的 | **0** |
-| `media_key` 后缀 ≠ `id_str` 的 | **0** |
-| `media_results.result.media_key` ≠ `media_key` 的 | **0** |
-| photo 类型的前缀 | 全部 `3_` |
-| video 类型的前缀 | `13_`（48 个）或 `7_`（19 个） |
+| 检查项                                            | 结果                           |
+| ------------------------------------------------- | ------------------------------ |
+| media 对象总数                                    | 70                             |
+| 缺失 `media_key` 的                               | **0**                          |
+| `media_key` 后缀 ≠ `id_str` 的                    | **0**                          |
+| `media_results.result.media_key` ≠ `media_key` 的 | **0**                          |
+| photo 类型的前缀                                  | 全部 `3_`                      |
+| video 类型的前缀                                  | `13_`（48 个）或 `7_`（19 个） |
 
 样本来源：<https://github.com/AFP-Medialab/verification-plugin/blob/master/data-test/zeeschuimer-export-twitter.com-2026-01-23T160038.ndjson>（ndjson，含 `source_url` 指向 `/i/api/graphql/.../HomeTimeline` 的真实响应体）
 
@@ -261,7 +268,9 @@ X 官方 API 文档明确定义 `media_key` 为媒体的唯一标识：
    ```ts
    export function getMediaIndex(tweet: Tweet, media: Media): number {
      const key = media.media_key;
-     return extractTweetMedia(tweet).findIndex((value) => value.media_key === key);
+     return extractTweetMedia(tweet).findIndex(
+       (value) => value.media_key === key
+     );
    }
    ```
    <https://github.com/prinsss/twitter-web-exporter/blob/main/src/utils/api.ts>（第 377-380 行）
@@ -279,6 +288,7 @@ media.media_url_https
 ```
 
 实测值形如：
+
 ```
 https://pbs.twimg.com/media/GpSxzlHbYAUBbsv.jpg
 https://pbs.twimg.com/media/DbAJ--xWAAEy3oa.jpg
@@ -299,6 +309,7 @@ https://pbs.twimg.com/media/GpSxzlHbYAUBbsv?format=jpg&name=orig
 两个独立项目实现完全一致：
 
 - gallery-dl：
+
   ```python
   url = media["media_url_https"]
   if url[-4] == ".":
@@ -307,13 +318,15 @@ https://pbs.twimg.com/media/GpSxzlHbYAUBbsv?format=jpg&name=orig
   else:
       base = url.rpartition("=")[0] + "="
   ```
+
   <https://github.com/mikf/gallery-dl/blob/master/gallery_dl/extractor/twitter.py>（`_extract_media`）
 
 - twitter-web-exporter：
+
   ```ts
   export function formatTwitterImage(
     imgUrl: string,
-    name: 'thumb' | 'small' | 'medium' | 'large' | 'orig' = 'medium',
+    name: 'thumb' | 'small' | 'medium' | 'large' | 'orig' = 'medium'
   ): string {
     const regex = /^(https?:\/\/pbs\.twimg\.com\/media\/.+)\.(\w+)$/;
     const match = imgUrl.match(regex);
@@ -322,6 +335,7 @@ https://pbs.twimg.com/media/GpSxzlHbYAUBbsv?format=jpg&name=orig
     return `${url}?format=${ext}&name=${name}`;
   }
   ```
+
   <https://github.com/prinsss/twitter-web-exporter/blob/main/src/utils/api.ts>（第 405-418 行）
 
   即：取原图直接调用 `getMediaOriginalUrl(media)` → `formatTwitterImage(media.media_url_https, 'orig')`。
@@ -330,16 +344,16 @@ https://pbs.twimg.com/media/GpSxzlHbYAUBbsv?format=jpg&name=orig
 
 **已确认的取值**（gallery-dl 配置文档明确列出）：
 
-| 取值 | 来源 |
-|---|---|
-| `orig` | gallery-dl 文档 |
-| `large` | gallery-dl 文档 |
-| `medium` | gallery-dl 文档 |
-| `small` | gallery-dl 文档 |
-| `4096x4096` | gallery-dl 文档 |
-| `900x900` | gallery-dl 文档 |
-| `360x360` | gallery-dl 文档 |
-| `thumb` | twitter-web-exporter 类型定义 |
+| 取值        | 来源                          |
+| ----------- | ----------------------------- |
+| `orig`      | gallery-dl 文档               |
+| `large`     | gallery-dl 文档               |
+| `medium`    | gallery-dl 文档               |
+| `small`     | gallery-dl 文档               |
+| `4096x4096` | gallery-dl 文档               |
+| `900x900`   | gallery-dl 文档               |
+| `360x360`   | gallery-dl 文档               |
+| `thumb`     | twitter-web-exporter 类型定义 |
 
 gallery-dl 默认值：`["orig", "4096x4096", "large", "medium", "small"]`（前者为主，后者为 fallback）
 
@@ -357,10 +371,12 @@ gallery-dl 默认值：`["orig", "4096x4096", "large", "medium", "small"]`（前
 ```
 
 trekhleb 文章中的类型定义独立印证了同一组键：
+
 ```ts
 features: { large: {faces: ...}; medium: {...}; small: {...}; orig: {...}; };
 sizes:    { large: MediaSize; medium: MediaSize; small: MediaSize; thumb: MediaSize; };
 ```
+
 来源：<https://trekhleb.dev/blog/2024/api-design-x-home-timeline/>
 
 **注意**：`media.sizes` 的键是 `large` / `medium` / `small` / `thumb` —— 有 `thumb` 而**无** `orig`；`features` 则有 `orig`。两者用途不同，别混用。
@@ -384,6 +400,7 @@ sizes:    { large: MediaSize; medium: MediaSize; small: MediaSize; thumb: MediaS
   <https://github.com/EltonChou/TwitterMediaHarvest/blob/main/src/domain/valueObjects/tweetMedia.ts>（`getVariantUrl`，第 32-50 行）
 
 实测视频缩略图 URL 示例：
+
 ```
 https://pbs.twimg.com/amplify_video_thumb/1884741354942521344/img/...
 https://pbs.twimg.com/ext_tw_video_thumb/2014393938984022016/pu/img/...
@@ -403,12 +420,12 @@ https://pbs.twimg.com/ext_tw_video_thumb/2014393938984022016/pu/img/...
 
 一条含 4 张图的真实推文（<https://github.com/HistoryAtState/twitter/blob/main/import/986300394887438336.json>）：
 
-| 数组下标 | `indices` | `media_url_https` |
-|---|---|---|
-| 0 | `167,190` | `.../DbAJ--xWAAEy3oa.jpg` |
-| 1 | `167,190` | `.../DbAKA2dXkAApGk_.jpg` |
-| 2 | `167,190` | `.../DbAKCMlXcAAvMM9.jpg` |
-| 3 | `167,190` | `.../DbAKE5HXUAA0L3J.jpg` |
+| 数组下标 | `indices` | `media_url_https`         |
+| -------- | --------- | ------------------------- |
+| 0        | `167,190` | `.../DbAJ--xWAAEy3oa.jpg` |
+| 1        | `167,190` | `.../DbAKA2dXkAApGk_.jpg` |
+| 2        | `167,190` | `.../DbAKCMlXcAAvMM9.jpg` |
+| 3        | `167,190` | `.../DbAKE5HXUAA0L3J.jpg` |
 
 **四张图的 `indices` 完全相同**——因为在正文里它们同属一个 t.co 链接位置。所以 `indices` 只能告诉你「媒体出现在正文哪个位置」，**不能**区分多图之间的先后。
 
@@ -418,12 +435,14 @@ https://pbs.twimg.com/ext_tw_video_thumb/2014393938984022016/pu/img/...
 
 - **gallery-dl**：直接按数组顺序编号 `for tdata["num"], file in enumerate(files, 1)`，没有做任何排序或校验。
 - **twitter-web-exporter**：以 `media_key` 在数组中的 `findIndex` 作为序号：
+
   ```ts
   index: { description: 'The media index in tweet (start from 0)',
            extractor: (tweet, media) => String(getMediaIndex(tweet, media)) },
   num:   { description: 'The order of media in tweet (1/2/3/4)',
            extractor: (tweet, media) => String(getMediaIndex(tweet, media) + 1) },
   ```
+
   <https://github.com/prinsss/twitter-web-exporter/blob/main/src/utils/media.ts>
   其 `num` 的文档字符串「The order of media in tweet (1/2/3/4)」正说明 X 单推最多 4 张图。
 
@@ -452,15 +471,16 @@ https://pbs.twimg.com/ext_tw_video_thumb/2014393938984022016/pu/img/...
 
 实测 2026-01 真实样本中，用户对象的 `legacy` 已被掏空——`screen_name`、`name`、`created_at` **全部为空**：
 
-| 路径 | 实测值 |
-|---|---|
-| `user.core.screen_name` | `"hootsuite"` ✅ |
-| `user.core.name` | `"Hootsuite 🦉"` ✅ |
-| `user.legacy.screen_name` | **空** ❌ |
-| `user.legacy.name` | **空** ❌ |
-| `user.legacy.created_at` | **空** ❌ |
+| 路径                      | 实测值              |
+| ------------------------- | ------------------- |
+| `user.core.screen_name`   | `"hootsuite"` ✅    |
+| `user.core.name`          | `"Hootsuite 🦉"` ✅ |
+| `user.legacy.screen_name` | **空** ❌           |
+| `user.legacy.name`        | **空** ❌           |
+| `user.legacy.created_at`  | **空** ❌           |
 
 该样本的 `user.legacy` 只剩这些键（**已无身份字段**）：
+
 ```
 default_profile, default_profile_image, description, entities, fast_followers_count,
 favourites_count, followers_count, friends_count, has_custom_timelines, is_translator,
@@ -482,15 +502,18 @@ twitter-web-exporter 的源码里有一条明确注释：
 ```
 
 其 `extractTweetUserScreenName` 用可选链兼容新格式：
+
 ```ts
 export function extractTweetUserScreenName(tweet: Tweet): string {
   return tweet.core?.user_results?.result?.core?.screen_name ?? '';
 }
 ```
+
 而 `User` 的其他字段仍走 legacy（如 `user.legacy?.followers_count`）。
 <https://github.com/prinsss/twitter-web-exporter/blob/main/src/utils/api.ts>（第 305-358 行）
 
 TwitterMediaHarvest 则在运行时探测两种形状：
+
 ```ts
 const user = new TweetUser({
   ...(isUser(userResult)
@@ -498,13 +521,15 @@ const user = new TweetUser({
     : { displayName: userResult.legacy.name, screenName: userResult.legacy.screen_name, ... }),
 });
 ```
+
 <https://github.com/EltonChou/TwitterMediaHarvest/blob/main/src/libs/XApi/parsers/tweet.ts>（第 40-56 行）
 
 **建议读取顺序**：
+
 ```js
 const screenName = u.core?.screen_name ?? u.legacy?.screen_name;
-const name       = u.core?.name        ?? u.legacy?.name;
-const userId     = u.rest_id           ?? u.legacy?.id_str;
+const name = u.core?.name ?? u.legacy?.name;
+const userId = u.rest_id ?? u.legacy?.id_str;
 ```
 
 ### 6.4 gallery-dl 的对应实现（参考）
@@ -521,6 +546,7 @@ def _transform_user(self, user):
     "name": core.get("screen_name"),
     "nick": core.get("name"),
 ```
+
 <https://github.com/mikf/gallery-dl/blob/master/gallery_dl/extractor/twitter.py>
 
 ---
@@ -529,12 +555,12 @@ def _transform_user(self, user):
 
 ### 7.1 变体清单
 
-| 操作名 | 响应根路径 | 用途 |
-|---|---|---|
-| `TweetDetail` | `data.threaded_conversation_with_injections_v2.instructions[]` | 推文详情页 + 会话楼 |
-| `TweetResultByRestId` | `data.tweetResult.result` | 单条推文，无会话 |
-| `TweetResultsByRestIds` | 批量 | 一次取多条 |
-| `ModeratedTimeline` | `data.tweet.result.timeline_response.timeline.instructions[]` | 受限推文的详情视图 |
+| 操作名                  | 响应根路径                                                     | 用途                |
+| ----------------------- | -------------------------------------------------------------- | ------------------- |
+| `TweetDetail`           | `data.threaded_conversation_with_injections_v2.instructions[]` | 推文详情页 + 会话楼 |
+| `TweetResultByRestId`   | `data.tweetResult.result`                                      | 单条推文，无会话    |
+| `TweetResultsByRestIds` | 批量                                                           | 一次取多条          |
+| `ModeratedTimeline`     | `data.tweet.result.timeline_response.timeline.instructions[]`  | 受限推文的详情视图  |
 
 **触发场景（据现有证据）**：
 
@@ -558,28 +584,30 @@ def _transform_user(self, user):
 
 同一操作名在不同时间/不同项目中的 queryId 完全不同：
 
-| 操作 | queryId（来源） |
-|---|---|
-| `TweetDetail` | `iFEr5AcP121Og4wx9Yqo3w`（gallery-dl） |
-| `TweetDetail` | `R9IzzyzQBV87-DOWpcvDmw`（FxEmbed） |
-| `TweetDetail` | `FyR-GrebyjdkRoW1z6uCgQ`（fa0311 内部 API 文档） |
-| `TweetDetail` | `8sK2MBRZY9z-fgmdNpR3LA`（twitter-web-exporter 注释） |
-| `TweetResultByRestId` | `qxWQxcMLiTPcavz9Qy5hwQ`（gallery-dl） |
-| `TweetResultByRestId` | `2ICDjqPd81tulZcYrtpTuQ`（yt-dlp） |
-| `TweetResultByRestId` | `snmujSvB_9WXyd8yjvZ24Q`（fa0311） |
-| `TweetResultByRestId` | `f2sagi1jweVHFkTUIHzmMQ`（FxEmbed） |
-| `TweetResultByRestId` | `2Acdg-VztGlHX7MjX67Ysw`（TwitterMediaHarvest） |
-| `TweetResultsByRestIds` | `B3F9uRHu_kwtjyEnZNyVAg`（FxEmbed） |
-| `TweetResultsByRestIds` | `VwY22EyG-lO-eT6Myg_F0A`（fa0311） |
+| 操作                    | queryId（来源）                                       |
+| ----------------------- | ----------------------------------------------------- |
+| `TweetDetail`           | `iFEr5AcP121Og4wx9Yqo3w`（gallery-dl）                |
+| `TweetDetail`           | `R9IzzyzQBV87-DOWpcvDmw`（FxEmbed）                   |
+| `TweetDetail`           | `FyR-GrebyjdkRoW1z6uCgQ`（fa0311 内部 API 文档）      |
+| `TweetDetail`           | `8sK2MBRZY9z-fgmdNpR3LA`（twitter-web-exporter 注释） |
+| `TweetResultByRestId`   | `qxWQxcMLiTPcavz9Qy5hwQ`（gallery-dl）                |
+| `TweetResultByRestId`   | `2ICDjqPd81tulZcYrtpTuQ`（yt-dlp）                    |
+| `TweetResultByRestId`   | `snmujSvB_9WXyd8yjvZ24Q`（fa0311）                    |
+| `TweetResultByRestId`   | `f2sagi1jweVHFkTUIHzmMQ`（FxEmbed）                   |
+| `TweetResultByRestId`   | `2Acdg-VztGlHX7MjX67Ysw`（TwitterMediaHarvest）       |
+| `TweetResultsByRestIds` | `B3F9uRHu_kwtjyEnZNyVAg`（FxEmbed）                   |
+| `TweetResultsByRestIds` | `VwY22EyG-lO-eT6Myg_F0A`（fa0311）                    |
 
 **正确做法：按操作名正则匹配 URL，忽略 queryId。**
 
 twitter-web-exporter：
+
 ```ts
 const isTweetDetail = /\/graphql\/.+\/TweetDetail/.test(req.url);
 ```
 
 TwitterMediaHarvest：
+
 ```ts
 const Pattern = Object.freeze({
   tweetRelated:
@@ -587,6 +615,7 @@ const Pattern = Object.freeze({
   ...
 })
 ```
+
 <https://github.com/EltonChou/TwitterMediaHarvest/blob/main/src/injections/injectFetch.ts>
 
 ---
@@ -608,6 +637,7 @@ window.__META_DATA__ = {"env":"prod","isFromDynamicRenderer":false,...};
 - 是 **JS 赋值语句**，不是纯 JSON（含 `undefined` 等 JS 字面量），需 JS 感知的解析器。
 
 **证据**：
+
 - 真实存档 HTML：<https://github.com/yuxi-liu-wired/cyc-archive/blob/main/websites/twitter.com/20201109025312/cyc_ai/index.html>
   （本地核验：43,058 字节；7 个 `<script>` 标签；含 `__INITIAL_STATE__` 与 `__META_DATA__`；**不含** `__NEXT_DATA__`；不含 `full_text`）
 - fa0311 项目的提取代码直接匹配字面量 `"window.__INITIAL_STATE__="`：
@@ -629,6 +659,7 @@ window.__META_DATA__ = {"env":"prod","isFromDynamicRenderer":false,...};
 > **初始 HTML 中不包含推文正文，推文内容是客户端渲染的。**
 
 佐证：
+
 - <https://stackoverflow.com/questions/62526483/twitter-website-doesnt-have-open-graph-tags>
 - <https://github.com/yt-dlp/yt-dlp/issues/17105>（HTML 只给出 bundle 与 queryId，正文来自 GraphQL）
 
@@ -706,13 +737,13 @@ data.threaded_conversation_with_injections_v2.instructions[]
 
 **`__typename` 分支处理**（务必实现，否则遇到受限推文会崩）：
 
-| `__typename` | 处理 |
-|---|---|
-| `Tweet` | 直接用 |
-| `TweetWithVisibilityResults` | 真实对象在 `.tweet` 下一层 |
-| `TweetTombstone` | 推文已删除/受保护，`.tombstone.text.text` 为原因文案 |
-| `TweetUnavailable` | 不可用，`.reason` 形如 `NsfwLoggedOut` / `Protected` |
-| `tweet_results.result` 不存在 | 可见性受限，跳过 |
+| `__typename`                  | 处理                                                 |
+| ----------------------------- | ---------------------------------------------------- |
+| `Tweet`                       | 直接用                                               |
+| `TweetWithVisibilityResults`  | 真实对象在 `.tweet` 下一层                           |
+| `TweetTombstone`              | 推文已删除/受保护，`.tombstone.text.text` 为原因文案 |
+| `TweetUnavailable`            | 不可用，`.reason` 形如 `NsfwLoggedOut` / `Protected` |
+| `tweet_results.result` 不存在 | 可见性受限，跳过                                     |
 
 参考实现：
 <https://github.com/prinsss/twitter-web-exporter/blob/main/src/utils/api.ts>（`extractTweetUnion`，第 221-249 行）
@@ -735,15 +766,18 @@ data.threaded_conversation_with_injections_v2.instructions[]
 ## 11. 主要证据来源汇总
 
 **真实响应样本（一手）**
+
 - TweetDetail 真实响应 fixture（2025-04，含 photo）：<https://github.com/EltonChou/TwitterMediaHarvest/blob/main/src/libs/XApi/parsers/test-data/TweetDetail.json>
 - HomeTimeline 真实响应样本，77 条 / 70 个 media（2026-01）：<https://github.com/AFP-Medialab/verification-plugin/blob/master/data-test/zeeschuimer-export-twitter.com-2026-01-23T160038.ndjson>
 - 4 图推文（v1.1 格式，用于对照）：<https://github.com/HistoryAtState/twitter/blob/main/import/986300394887438336.json>
 
 **官方文档**
+
 - X API 数据字典（`media_key`、`created_at` ISO8601 说明）：<https://docs.x.com/x-api/fundamentals/data-dictionary>
 - X 企业版数据字典（`extended_entities` 优先说明）：<https://docs.x.com/x-api/enterprise-gnip-2.0/fundamentals/data-dictionary>
 
 **开源项目源码**
+
 - gallery-dl：<https://github.com/mikf/gallery-dl/blob/master/gallery_dl/extractor/twitter.py> ／ 配置文档 <https://github.com/mikf/gallery-dl/blob/master/docs/configuration.rst>
 - snscrape：<https://github.com/JustAnotherArchivist/snscrape/blob/master/snscrape/modules/twitter.py>
 - yt-dlp：<https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/twitter.py>
@@ -754,6 +788,7 @@ data.threaded_conversation_with_injections_v2.instructions[]
 - fa0311/TwitterInternalAPIDocument（逆向内部 API 文档）：<https://github.com/fa0311/TwitterInternalAPIDocument/blob/master/docs/markdown/GraphQL.md>
 
 **技术文章**
+
 - X 首页时间线 API 设计（含 `TweetDetail` 触发描述）：<https://trekhleb.dev/blog/2024/api-design-x-home-timeline/>
 
 ---

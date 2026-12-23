@@ -18,19 +18,23 @@
       <div class="select-none">
         <span
           class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors"
-          >允许</span
         >
+          允许
+        </span>
         <span
           class="text-xs px-1.5 py-0.5 rounded font-medium mx-1"
           style="
             color: #e58900;
             background-color: #fff0e3;
-          ">检测到您的页面...</span
+          "
         >
+          检测到您的页面...
+        </span>
         <span
           class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors"
-          >提示</span
         >
+          提示
+        </span>
       </div>
     </label>
 
@@ -53,33 +57,42 @@
           />
           <span
             class="text-gray-700 dark:text-gray-300 font-medium group-hover:text-black dark:group-hover:text-white transition-colors"
-            >屏蔽所有</span
           >
+            屏蔽所有
+          </span>
         </label>
 
         {#if !($homePageSettings?.floorCard?.excludeAll ?? false)}
-          {#if ($homePageSettings?.floorCard?.excludeByChannel ?? []).length === 0}
+          {#if
+            ($homePageSettings?.floorCard?.excludeByChannel ?? []).length === 0
+          }
             <div class="text-gray-500 dark:text-gray-400 text-sm italic py-1">
               可通过指针悬停在卡片上时左上角显示的按钮来屏蔽单个频道的推广
             </div>
           {:else}
             <div>
               <div class="text-sm text-gray-500 dark:text-gray-400 mb-2">
-                已屏蔽频道 <span
+                已屏蔽频道
+                <span
                   class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 rounded-md text-xs text-gray-700 dark:text-gray-300 ml-1"
                 >
-                  {($homePageSettings?.floorCard?.excludeByChannel ?? [])
-                    .length}
+                  {
+                    ($homePageSettings?.floorCard?.excludeByChannel ?? [])
+                      .length
+                  }
                 </span>
               </div>
               <ol class="flex flex-wrap gap-2 items-center">
-                {#each $homePageSettings?.floorCard?.excludeByChannel ?? [] as channel (channel)}
+                {#each
+                  $homePageSettings?.floorCard?.excludeByChannel ??
+                  [] as channel (channel)
+                }
                   <li
                     class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md pl-2 pr-1 py-1 flex items-center shadow-sm"
                   >
-                    <span class="text-sm text-gray-700 dark:text-gray-300"
-                      >{channel}</span
-                    >
+                    <span class="text-sm text-gray-700 dark:text-gray-300">
+                      {channel}
+                    </span>
                     <button
                       type="button"
                       class="ml-1 p-0.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-red-500 transition-colors"
@@ -102,8 +115,7 @@
                           clip-rule="evenodd"
                           d={mdiClose}
                           fill="currentColor"
-                        >
-                        </path>
+                        ></path>
                       </svg>
                     </button>
                   </li>

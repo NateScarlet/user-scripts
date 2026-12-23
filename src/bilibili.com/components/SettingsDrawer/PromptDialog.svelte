@@ -56,11 +56,7 @@
 
   <div
     data-theme={getCurrentTheme()}
-    class="
-      fixed inset-0
-      bg-black/25 dark:bg-white/25 backdrop-blur-sm
-      flex items-center justify-center p-4
-    "
+    class="fixed inset-0 bg-black/25 dark:bg-white/25 backdrop-blur-sm flex items-center justify-center p-4"
     transition:fade={{ duration: 300 }}
     onoutroend={handleOutroEnd}
     role="dialog"
@@ -71,9 +67,7 @@
   >
     <div
       data-theme={getCurrentTheme()}
-      class="
-        bg-white text-black dark:bg-black dark:text-white rounded-lg shadow-xl w-full max-w-lg
-      "
+      class="bg-white text-black dark:bg-black dark:text-white rounded-lg shadow-xl w-full max-w-lg"
       transition:fly={{ y: 24, duration: 300 }}
       bind:this={dialogEl}
       onclick={(e) => e.stopPropagation()}
@@ -105,8 +99,7 @@
                 clip-rule="evenodd"
                 d={mdiClose}
                 fill="currentColor"
-              >
-              </path>
+              ></path>
             </svg>
           </button>
         </div>
@@ -119,11 +112,7 @@
           <input
             id="dialog-input"
             bind:this={inputEl}
-            class="
-              w-full p-2 border border-gray-300 dark:bg-gray-800 dark:text-white dark:border-gray-500 rounded-md
-              focus:ring-2 focus:ring-blue-500 focus:border-blue-500
-              focus:outline-none shadow-sm
-            "
+            class="w-full p-2 border border-gray-300 dark:bg-gray-800 dark:text-white dark:border-gray-500 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none shadow-sm"
             type="text"
             bind:value
             {placeholder}
@@ -132,20 +121,14 @@
         <div class="border-t px-4 py-3 flex justify-end gap-2">
           <button
             type="button"
-            class="
-              px-4 py-2 rounded-md text-sm font-medium
-              bg-gray-100 dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors
-            "
+            class="px-4 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-900 hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors"
             onclick={() => close(null)}
           >
             取消
           </button>
           <button
             type="submit"
-            class="
-              px-4 py-2 rounded-md text-sm font-medium text-white
-              bg-blue-600 hover:bg-blue-700 transition-colors
-            "
+            class="px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
           >
             {actionText}
           </button>

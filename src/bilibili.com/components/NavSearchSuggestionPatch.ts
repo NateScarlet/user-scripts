@@ -5,7 +5,7 @@ export default class NavSearchSuggestionPatch {
 
   private originalPlaceholder = '';
 
-  render() {
+  public readonly render = () => {
     if (!this.originalPlaceholder && !searchSettings.disableNavSuggestion) {
       // 无需操作
       return;
@@ -33,5 +33,5 @@ export default class NavSearchSuggestionPatch {
         this.originalPlaceholder = '';
       }
     }
-  }
+  };
 }

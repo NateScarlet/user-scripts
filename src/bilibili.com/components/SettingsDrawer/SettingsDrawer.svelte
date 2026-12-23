@@ -25,12 +25,7 @@
 {#if isOpen}
   <div
     data-theme={getCurrentTheme()}
-    class="
-      fixed inset-0
-      bg-black/40 backdrop-blur-sm
-      cursor-zoom-out
-      z-50
-    "
+    class="fixed inset-0 bg-black/40 backdrop-blur-sm cursor-zoom-out z-50"
     onclick={close}
     transition:fade={{ duration: 200 }}
     role="button"
@@ -39,30 +34,17 @@
 
   <div
     data-theme={getCurrentTheme()}
-    class="
-      fixed inset-y-0 right-0 w-full max-w-screen-2xl
-      bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100
-      shadow-2xl z-50 flex flex-col
-    "
+    class="fixed inset-y-0 right-0 w-full max-w-screen-2xl bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100 shadow-2xl z-50 flex flex-col"
     transition:fly={{ x: '100%', duration: 300, opacity: 1 }}
   >
     <!-- Header -->
     <header
-      class="
-        flex-none flex items-center justify-between
-        px-6 py-4
-        border-b border-gray-200 dark:border-gray-800
-      "
+      class="flex-none flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800"
     >
       <h2 class="text-xl font-bold">设置</h2>
       <button
         type="button"
-        class="
-          p-2 rounded-full
-          hover:bg-gray-100 dark:hover:bg-gray-800
-          text-gray-500 dark:text-gray-400
-          transition-colors
-        "
+        class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 transition-colors"
         onclick={close}
         title="关闭"
       >
@@ -77,8 +59,7 @@
             clip-rule="evenodd"
             d={mdiClose}
             fill="currentColor"
-          >
-          </path>
+          ></path>
         </svg>
       </button>
     </header>

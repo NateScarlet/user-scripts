@@ -60,10 +60,10 @@
 
 <div class="space-y-4">
   <h2 class="flex-none text-lg font-bold text-gray-900 dark:text-gray-100">
-    已屏蔽用户 <span
-      class="text-sm font-normal text-gray-500 dark:text-gray-400"
-      >({items.length})</span
-    >
+    已屏蔽用户
+    <span class="text-sm font-normal text-gray-500 dark:text-gray-400">
+      ({items.length})
+    </span>
   </h2>
 
   <div
@@ -133,8 +133,7 @@
                     clip-rule="evenodd"
                     d={mdiOpenInNew}
                     fill="currentColor"
-                  >
-                  </path>
+                  ></path>
                 </svg>
                 <span>个人空间</span>
               </a>
@@ -156,8 +155,7 @@
                     clip-rule="evenodd"
                     d={mdiAccountCheckOutline}
                     fill="currentColor"
-                  >
-                  </path>
+                  ></path>
                 </svg>
                 <span>取消屏蔽</span>
               </button>

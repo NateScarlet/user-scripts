@@ -171,7 +171,7 @@ For a normal browser user-agent, the verdict above (NO) holds.
 
 **VERDICT: It issues a NEW request. No evidence of serving the view from an existing client store.**
 
-### Evidence 1 — click → GET TweetDetail, with the *originating route* carried as a variable
+### Evidence 1 — click → GET TweetDetail, with the _originating route_ carried as a variable
 
 Source: <https://trekhleb.dev/blog/2024/api-design-x-home-timeline/>
 
@@ -180,7 +180,7 @@ Source: <https://trekhleb.dev/blog/2024/api-design-x-home-timeline/>
 > endpoint is performed**:
 > `GET https://x.com/i/api/graphql/{query-id}/TweetDetail?variables={"focalTweetId":"1867231621095096312","referrer":"home","controller_data":"DACABBSQ","rankingMode":"Relevance","includePromotedContent":true,"withCommunity":true}&features={...}`"
 
-The `referrer` field is literally the route the user navigated *from* (`"home"`). A value
+The `referrer` field is literally the route the user navigated _from_ (`"home"`). A value
 that varies by navigation origin only has meaning if the request is issued per navigation —
 it is not a value that could be replayed from a shared cache entry.
 
@@ -209,7 +209,7 @@ export const TweetDetailInterceptor: Interceptor = (req, res, ext) => {
   const isModeratedTimeline = /\/graphql\/.+\/ModeratedTimeline/.test(req.url);
 ```
 
-and it is an **XHR-only** hook (fetch is *not* hooked by this project) —
+and it is an **XHR-only** hook (fetch is _not_ hooked by this project) —
 <https://github.com/prinsss/twitter-web-exporter/blob/main/src/core/extensions/manager.ts>:
 
 ```ts
@@ -239,10 +239,10 @@ XMLHttpRequest.prototype.open = function(method, url) {
 
 Source: <https://github.com/lockdown-systems/cyd/blob/main/docs/x-capture/findings-20260914.md>
 
-| Surface | Route | Operation | Identifier |
-|---|---|---|---|
-| One post | `/<username>/status/<id>` | `TweetDetail` | `FyR-GrebyjdkRoW1z6uCgQ` |
-| One post | — | `TweetResultByRestId` | `snmujSvB_9WXyd8yjvZ24Q` |
+| Surface  | Route                     | Operation             | Identifier               |
+| -------- | ------------------------- | --------------------- | ------------------------ |
+| One post | `/<username>/status/<id>` | `TweetDetail`         | `FyR-GrebyjdkRoW1z6uCgQ` |
+| One post | —                         | `TweetResultByRestId` | `snmujSvB_9WXyd8yjvZ24Q` |
 
 The same document records that these requests are captured from a proxy as the client
 issues them, and that each carries a navigation-dependent `referrer`.
@@ -257,6 +257,7 @@ Source: <https://scrapfly.io/blog/posts/how-to-scrape-twitter>
 > `TweetResultByRestId`.
 
 Same pattern in <https://apify.com/api_heros/twitter-scraper>:
+
 > "Open `https://x.com` (logged in) → DevTools → **Network** tab. Filter by `TweetDetail`,
 > **open any tweet**. Right-click the `TweetDetail` request → **Copy URL**."
 
@@ -267,30 +268,30 @@ reuses it instead of issuing a request." The `entities` / `fetchStatus` shape in
 `InitialState.json` is consistent with a React-Query-style store, and `fetchStatus` values
 like `"loaded"` / `"loading"` exist — but no source demonstrates a cache-hit short-circuit
 for `TweetDetail`. Every piece of observed evidence shows a request being issued on
-navigation. So: **the request is issued; whether a *subsequent* re-visit of the *same*
+navigation. So: **the request is issued; whether a _subsequent_ re-visit of the _same_
 tweet within one SPA session is served from cache is 未找到可靠证据.**
 
 ---
 
 ## Summary table
 
-| # | Question | Verdict | Primary source |
-|---|---|---|---|
-| 1 | State blob in `<script>`? | **YES — `window.__INITIAL_STATE__`** (JS assignment in inline `<script nonce>`; also `window.__META_DATA__` in the same tag). Not `__NEXT_DATA__`, not `__reactRouterContext`, not `type="application/json"`. | [Archived raw twitter.com HTML](https://github.com/yuxi-liu-wired/cyc-archive/blob/main/websites/twitter.com/20201109025312/cyc_ai/index.html) · [generator.py](https://github.com/fa0311/TwitterInternalAPIDocument/blob/master/generator.py) |
-| 2 | Tweet body in raw HTML? | **NO — client-rendered.** `__INITIAL_STATE__.entities.tweets.entities` is `{}`; no `full_text` in the blob. | [Archived HTML](https://github.com/yuxi-liu-wired/cyc-archive/blob/main/websites/twitter.com/20201109025312/cyc_ai/index.html) · [X dev forum](https://devcommunity.x.com/t/twitter-removed-opengraph-tags-from-server-rendered-tweet-page/138473) · [Stack Overflow](https://stackoverflow.com/questions/62526483/twitter-website-doesnt-have-open-graph-tags) |
-| 3 | New `TweetDetail` XHR on client-side navigation? | **YES — a new XHR is issued.** `referrer` carries the origin route; extensions capture it live. | [trekhleb API teardown](https://trekhleb.dev/blog/2024/api-design-x-home-timeline/) · [twitter-web-exporter manager.ts](https://github.com/prinsss/twitter-web-exporter/blob/main/src/core/extensions/manager.ts) · [cyd 2026 findings](https://github.com/lockdown-systems/cyd/blob/main/docs/x-capture/findings-20260914.md) |
+| #   | Question                                         | Verdict                                                                                                                                                                                                       | Primary source                                                                                                                                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | State blob in `<script>`?                        | **YES — `window.__INITIAL_STATE__`** (JS assignment in inline `<script nonce>`; also `window.__META_DATA__` in the same tag). Not `__NEXT_DATA__`, not `__reactRouterContext`, not `type="application/json"`. | [Archived raw twitter.com HTML](https://github.com/yuxi-liu-wired/cyc-archive/blob/main/websites/twitter.com/20201109025312/cyc_ai/index.html) · [generator.py](https://github.com/fa0311/TwitterInternalAPIDocument/blob/master/generator.py)                                                                                                                  |
+| 2   | Tweet body in raw HTML?                          | **NO — client-rendered.** `__INITIAL_STATE__.entities.tweets.entities` is `{}`; no `full_text` in the blob.                                                                                                   | [Archived HTML](https://github.com/yuxi-liu-wired/cyc-archive/blob/main/websites/twitter.com/20201109025312/cyc_ai/index.html) · [X dev forum](https://devcommunity.x.com/t/twitter-removed-opengraph-tags-from-server-rendered-tweet-page/138473) · [Stack Overflow](https://stackoverflow.com/questions/62526483/twitter-website-doesnt-have-open-graph-tags) |
+| 3   | New `TweetDetail` XHR on client-side navigation? | **YES — a new XHR is issued.** `referrer` carries the origin route; extensions capture it live.                                                                                                               | [trekhleb API teardown](https://trekhleb.dev/blog/2024/api-design-x-home-timeline/) · [twitter-web-exporter manager.ts](https://github.com/prinsss/twitter-web-exporter/blob/main/src/core/extensions/manager.ts) · [cyd 2026 findings](https://github.com/lockdown-systems/cyd/blob/main/docs/x-capture/findings-20260914.md)                                  |
 
 ## Explicitly not found (未找到可靠证据)
 
 1. **未找到可靠证据** that crawler user-agents (e.g. `Twitterbot`) receive a
    server-rendered tweet-body HTML variant from x.com. Only an unverifiable search snippet
    was found.
-2. **未找到可靠证据** on whether a *repeat* visit to the *same* tweet inside one SPA
+2. **未找到可靠证据** on whether a _repeat_ visit to the _same_ tweet inside one SPA
    session is served from the react-query cache without a network request.
 3. **未找到可靠证据** that a `<script id="__NEXT_DATA__">` or `window.__reactRouterContext`
    is ever used by x.com. Those candidates appear only on unrelated sites (Shopify,
    CheckPhish snapshots) in search results — they are **not** x.com's mechanism.
 4. **未找到可靠证据** distinguishing "full page load" vs "client-side navigation" in terms
-   of *which* operation fires (`TweetDetail` vs `TweetResultByRestId`). The 2026 cyd capture
+   of _which_ operation fires (`TweetDetail` vs `TweetResultByRestId`). The 2026 cyd capture
    lists both against the same `/<username>/status/<id>` route without saying which one a
    hard load triggers.

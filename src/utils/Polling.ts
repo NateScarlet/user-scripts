@@ -81,7 +81,7 @@ export default class Polling {
     }
 
     try {
-      /** eslint-disable no-await-in-loop */
+      // oxlint-disable-next-line no-await-in-loop -- 轮询本身就是循环等待
       while (!this.active?.disposed) {
         const ctx = new PollingContext();
         this.active?.dispose();
@@ -146,7 +146,7 @@ export default class Polling {
     this.active?.dispose();
   };
 
-  public dispose() {
+  public readonly dispose = () => {
     this.stop();
-  }
+  };
 }
