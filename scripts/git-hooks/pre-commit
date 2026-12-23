@@ -1,5 +1,6 @@
 #!/bin/sh
-# 提交前自动格式化并重建构建产物，避免忘记提交与源码对应的 dist。
+# 提交前自动格式化；本次提交涉及源码时再重建构建产物，
+# 避免无关提交（如 chore）因残留的构建差异发布新版本。
 # 由 scripts/init-git-hooks.ts 设置 core.hooksPath 后生效。
 
 set -e
@@ -22,7 +23,9 @@ if [ "$#" -gt 0 ]; then
   git add -- "$@"
 fi
 
-echo "[pre-commit] 重建构建产物..."
-pnpm build
-
-git add dist src/bilibili.com/style.css
+# 只在源码变更时重建，保证 dist 与其源码在同一个提交里更新
+if git diff --cached --name-only -- src | grep -q .; then
+  echo "[pre-commit] 重建构建产物..."
+  pnpm build
+  git add dist src/bilibili.com/style.css
+fi
