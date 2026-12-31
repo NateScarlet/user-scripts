@@ -46,6 +46,12 @@ export interface MediaItem {
   /** 原图 / 视频封面原图 URL */
   url: string;
   type: string;
+  /** 视频/GIF 封面缩略图原始 URL（media_url_https），用于匹配页面上的 video poster */
+  posterUrl?: string;
+  /** 视频/GIF：video_info.variants 中 bitrate 最高的 mp4 变体 URL */
+  videoUrl?: string;
+  /** 视频/GIF：video_info.variants 中的 HLS 播放列表 URL */
+  hlsUrl?: string;
   altText?: string;
   /** 原图尺寸（original_info），用于分片检测与拼接布局 */
   width?: number;
@@ -65,6 +71,34 @@ export interface ImageEntry {
   /** 原图 URL。分片拼合图没有对应的源图 URL，省略该字段以免下游解析者误抓 */
   url?: string;
   data?: string;
+}
+
+export interface VideoEntry {
+  /** 保存时使用 animated_gif 的自动循环播放方式，其余按普通视频渲染 */
+  type: 'video' | 'animated_gif';
+  /** 内嵌视频 data URL（mp4 / WebM，取决于页面可复用的数据） */
+  data: string;
+}
+
+/** 页面已捕获的视频资源：播放列表正文与二进制分片都按归一化 URL 索引 */
+export interface CapturedVideoResources {
+  playlists: ReadonlyMap<string, string>;
+  media: ReadonlyMap<string, Uint8Array>;
+  /** 页面播放视频时明确失败的资源（键为归一化 URL，值为失败原因）；取得资源后应移除记录 */
+  failures?: ReadonlyMap<string, string>;
+}
+
+export interface CapturedVideo {
+  parts: readonly Uint8Array[];
+  mimeType: string;
+}
+
+/** 等待页面视频数据时的回调；attempt 返回 undefined 表示数据尚未就绪 */
+export interface VideoEntryWaiter {
+  attempt(media: MediaItem): Promise<VideoEntry | undefined>;
+  wait(): Promise<void>;
+  /** 返回 false 表示当前推文捕获已失效（例如已离开页面），等待器随之取消 */
+  isActive: () => boolean;
 }
 
 export function isPlainObject(
@@ -363,6 +397,54 @@ export function quotedTweetResult(
     : undefined;
 }
 
+/**
+ * 从 video_info.variants 选出 bitrate 最高的 mp4 变体，并记录 HLS 播放列表地址。
+ * HLS 变体不参与「最高码率 mp4」选择；mp4 变体缺少有限 bitrate 时跳过。
+ */
+function extractVideoVariantURLs(
+  item: Record<string, unknown>
+): Pick<MediaItem, 'videoUrl' | 'hlsUrl'> {
+  const videoInfo = isPlainObject(item.video_info)
+    ? item.video_info
+    : undefined;
+  if (!Array.isArray(videoInfo?.variants)) {
+    return {};
+  }
+  let videoUrl: string | undefined;
+  let videoBitrate = -Infinity;
+  let hlsUrl: string | undefined;
+  let hlsBitrate = -Infinity;
+  for (const variant of videoInfo.variants) {
+    if (!isPlainObject(variant)) {
+      continue;
+    }
+    const url = asString(variant.url);
+    const contentType = asString(variant.content_type)?.toLowerCase();
+    if (url === undefined || contentType === undefined) {
+      continue;
+    }
+    const bitrate =
+      typeof variant.bitrate === 'number' && Number.isFinite(variant.bitrate)
+        ? variant.bitrate
+        : -Infinity;
+    if (contentType === 'video/mp4') {
+      if (bitrate > videoBitrate) {
+        videoBitrate = bitrate;
+        videoUrl = url;
+      }
+    } else if (contentType === 'application/x-mpegurl') {
+      if (hlsUrl === undefined || bitrate > hlsBitrate) {
+        hlsBitrate = bitrate;
+        hlsUrl = url;
+      }
+    }
+  }
+  return {
+    ...(videoUrl === undefined ? {} : { videoUrl }),
+    ...(hlsUrl === undefined ? {} : { hlsUrl }),
+  };
+}
+
 /** 媒体取 legacy.extended_entities.media，不是 entities.media（多图时后者被截断） */
 export function extractMedia(
   tweetResult: Record<string, unknown>
@@ -390,6 +472,7 @@ export function extractMedia(
       continue;
     }
     const type = asString(item.type) ?? 'photo';
+    const isVideoType = type === 'video' || type === 'animated_gif';
     const originalInfo = isPlainObject(item.original_info)
       ? item.original_info
       : undefined;
@@ -404,6 +487,12 @@ export function extractMedia(
       mediaKey,
       url: originalMediaURL(mediaUrlHttps, type),
       type,
+      ...(isVideoType
+        ? {
+            posterUrl: mediaUrlHttps,
+            ...extractVideoVariantURLs(item),
+          }
+        : {}),
       altText:
         altTextRaw === undefined ? undefined : decodeHTMLText(altTextRaw),
       width,
@@ -431,7 +520,8 @@ export function groupSlicedMedia(items: MediaItem[]): MediaItem[][] {
   let current: MediaItem[] = [];
   for (const item of items) {
     const canJoin =
-      current.length > 0 &&
+      item.type === 'photo' &&
+      current[0]?.type === 'photo' &&
       item.displayUrl !== undefined &&
       item.width !== undefined &&
       item.height !== undefined &&
@@ -441,13 +531,13 @@ export function groupSlicedMedia(items: MediaItem[]): MediaItem[][] {
     if (canJoin) {
       current.push(item);
     } else {
-      if (current.length >= 2) {
+      if (current.length >= 2 && current[0]?.type === 'photo') {
         groups.push(current);
       }
       current = [item];
     }
   }
-  if (current.length >= 2) {
+  if (current.length >= 2 && current[0]?.type === 'photo') {
     groups.push(current);
   }
   return groups;
@@ -573,6 +663,265 @@ export function collectMediaItems(
   return items;
 }
 
+// #region 视频资源组装
+
+/** 把视频资源 URL 归一化为 origin + pathname：X 会在请求上追加不同的查询参数 */
+export function normalizeVideoResourceURL(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return undefined;
+    }
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveResourceURL(uri: string, baseURL: string): string | undefined {
+  try {
+    return new URL(uri, baseURL).href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 解析 HLS 属性列表；属性值可以带引号，因此不能简单按逗号切分 */
+function parseAttributeList(input: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  const pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g;
+  for (const match of input.matchAll(pattern)) {
+    const name = match[1];
+    let value = match[2];
+    if (name === undefined || value === undefined) {
+      continue;
+    }
+    if (value.startsWith('"') && value.endsWith('"')) {
+      value = value.slice(1, -1);
+    }
+    attributes.set(name, value);
+  }
+  return attributes;
+}
+
+/**
+ * 从 HLS 主播放列表选出 BANDWIDTH 最高的变体，返回其媒体播放列表 URL。
+ * 没有 STREAM-INF 时按媒体播放列表处理（直接返回传入地址）。
+ */
+function selectHlsMediaPlaylistURL(
+  text: string,
+  playlistURL: string
+): string | undefined {
+  let sawStreamInfo = false;
+  let pendingBandwidth: number | undefined;
+  let bestBandwidth = -Infinity;
+  let bestURL: string | undefined;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line === '') {
+      continue;
+    }
+    if (line.startsWith('#EXT-X-STREAM-INF:')) {
+      sawStreamInfo = true;
+      const attributes = parseAttributeList(
+        line.slice('#EXT-X-STREAM-INF:'.length)
+      );
+      const bandwidth = Number(attributes.get('BANDWIDTH'));
+      pendingBandwidth = Number.isFinite(bandwidth) ? bandwidth : undefined;
+      continue;
+    }
+    if (line.startsWith('#')) {
+      continue;
+    }
+    if (pendingBandwidth !== undefined && pendingBandwidth > bestBandwidth) {
+      const resolved = resolveResourceURL(line, playlistURL);
+      if (resolved !== undefined) {
+        bestBandwidth = pendingBandwidth;
+        bestURL = resolved;
+      }
+    }
+    pendingBandwidth = undefined;
+  }
+  return sawStreamInfo ? bestURL : playlistURL;
+}
+
+/**
+ * 解析点播（有 ENDLIST）的 fMP4 HLS 媒体播放列表，按播放顺序返回初始化段与分片 URL。
+ * 缺少 EXT-X-MAP、未结束、加密或字节范围播放列表都不产出，避免拼出不可播放的数据。
+ */
+function parseHlsMediaPartURLs(
+  text: string,
+  playlistURL: string
+): string[] | undefined {
+  if (!text.startsWith('#EXTM3U') || !/^#EXT-X-ENDLIST\s*$/m.test(text)) {
+    return undefined;
+  }
+  const parts: string[] = [];
+  let hasMap = false;
+  let segmentCount = 0;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line === '') {
+      continue;
+    }
+    if (line.startsWith('#EXT-X-MAP:')) {
+      const uri = parseAttributeList(line.slice('#EXT-X-MAP:'.length)).get(
+        'URI'
+      );
+      const resolved =
+        uri === undefined ? undefined : resolveResourceURL(uri, playlistURL);
+      if (resolved === undefined) {
+        return undefined;
+      }
+      parts.push(resolved);
+      hasMap = true;
+      continue;
+    }
+    if (line.startsWith('#EXT-X-KEY:')) {
+      const method = parseAttributeList(line.slice('#EXT-X-KEY:'.length))
+        .get('METHOD')
+        ?.toUpperCase();
+      if (method !== 'NONE') {
+        return undefined;
+      }
+      continue;
+    }
+    if (line.startsWith('#EXT-X-BYTERANGE:')) {
+      return undefined;
+    }
+    if (line.startsWith('#')) {
+      continue;
+    }
+    const resolved = resolveResourceURL(line, playlistURL);
+    if (resolved === undefined) {
+      return undefined;
+    }
+    parts.push(resolved);
+    segmentCount += 1;
+  }
+  return hasMap && segmentCount > 0 ? parts : undefined;
+}
+
+/**
+ * 仅用页面已捕获的响应拼出完整视频：优先最高码率 mp4 的完整字节，
+ * 否则按 HLS 主列表选最高 BANDWIDTH 变体，拼接其初始化段与所有分片。
+ * 数据尚未加载时返回 undefined；播放列表已取得但不是可保存的点播视频，
+ * 或明确失败的必需资源缺失时直接报错，避免无限等待或产出半截视频。
+ */
+export function assembleCapturedVideo(
+  media: MediaItem,
+  resources: CapturedVideoResources
+): CapturedVideo | undefined {
+  const failures = resources.failures;
+  const failureOf = (key: string | undefined): string | undefined =>
+    key === undefined ? undefined : failures?.get(key);
+  if (media.videoUrl !== undefined) {
+    const key = normalizeVideoResourceURL(media.videoUrl);
+    const bytes = key === undefined ? undefined : resources.media.get(key);
+    if (bytes !== undefined && bytes.byteLength > 0) {
+      return { parts: [bytes], mimeType: 'video/mp4' };
+    }
+    if (media.hlsUrl === undefined) {
+      const failure = failureOf(key);
+      if (failure !== undefined) {
+        throw new Error(`视频资源不可用: ${failure}`);
+      }
+    }
+  }
+  if (media.hlsUrl === undefined) {
+    return undefined;
+  }
+  const masterKey = normalizeVideoResourceURL(media.hlsUrl);
+  const masterText =
+    masterKey === undefined ? undefined : resources.playlists.get(masterKey);
+  if (masterText === undefined) {
+    const failure = failureOf(masterKey);
+    if (failure !== undefined) {
+      throw new Error(`视频播放列表不可用: ${failure}`);
+    }
+    return undefined;
+  }
+  const mediaPlaylistURL = selectHlsMediaPlaylistURL(masterText, media.hlsUrl);
+  if (mediaPlaylistURL === undefined) {
+    throw new Error('HLS 主播放列表不是可保存的点播视频');
+  }
+  const mediaPlaylistKey = normalizeVideoResourceURL(mediaPlaylistURL);
+  const mediaPlaylistText =
+    mediaPlaylistKey === undefined
+      ? undefined
+      : resources.playlists.get(mediaPlaylistKey);
+  if (mediaPlaylistText === undefined) {
+    const failure = failureOf(mediaPlaylistKey);
+    if (failure !== undefined) {
+      throw new Error(`视频播放列表不可用: ${failure}`);
+    }
+    return undefined;
+  }
+  const partURLs = parseHlsMediaPartURLs(mediaPlaylistText, mediaPlaylistURL);
+  if (partURLs === undefined) {
+    throw new Error('HLS 媒体播放列表不是可保存的点播视频');
+  }
+  const parts: Uint8Array[] = [];
+  for (const partURL of partURLs) {
+    const key = normalizeVideoResourceURL(partURL);
+    const bytes = key === undefined ? undefined : resources.media.get(key);
+    if (bytes === undefined || bytes.byteLength === 0) {
+      const failure = failureOf(key);
+      if (failure !== undefined) {
+        throw new Error(`视频分片不可用: ${failure}`);
+      }
+      return undefined;
+    }
+    parts.push(bytes);
+  }
+  return { parts, mimeType: 'video/mp4' };
+}
+
+/** 该媒体是否需要从页面取得视频数据 */
+export function hasVideoSource(media: MediaItem): boolean {
+  return media.videoUrl !== undefined || media.hlsUrl !== undefined;
+}
+
+/**
+ * 逐个等待视频媒体取得完整数据，直到全部完成；不设固定截止时间。
+ * 捕获会话失效时返回 undefined，由调用方放弃本次保存。
+ */
+export async function waitForVideoEntries(
+  mediaItems: readonly MediaItem[],
+  waiter: VideoEntryWaiter
+): Promise<Record<string, VideoEntry> | undefined> {
+  const pending = new Map<string, MediaItem>();
+  for (const media of mediaItems) {
+    if (hasVideoSource(media)) {
+      pending.set(media.mediaKey, media);
+    }
+  }
+  const entries: Record<string, VideoEntry> = {};
+  while (pending.size > 0) {
+    if (!waiter.isActive()) {
+      return undefined;
+    }
+    let progressed = false;
+    for (const media of [...pending.values()]) {
+      if (!waiter.isActive()) {
+        return undefined;
+      }
+      const entry = await waiter.attempt(media);
+      if (entry !== undefined) {
+        entries[media.mediaKey] = entry;
+        pending.delete(media.mediaKey);
+        progressed = true;
+      }
+    }
+    if (pending.size > 0 && !progressed) {
+      await waiter.wait();
+    }
+  }
+  return entries;
+}
+
+// #endregion
+
 // #endregion
 
 // #region HTML 产物生成
@@ -651,27 +1000,33 @@ export function buildTitle(author: Author | undefined, text: string): string {
   return `${prefix} 在 X 上：${excerpt || '（无正文）'}`;
 }
 
-export function renderMedia(media: MediaItem): string {
-  const marker =
-    media.type === 'video'
-      ? '视频'
-      : media.type === 'animated_gif'
-        ? 'GIF'
-        : '';
+export function renderMedia(media: MediaItem, video?: VideoEntry): string {
+  if (media.type === 'video' || media.type === 'animated_gif') {
+    if (video === undefined) {
+      throw new Error(`视频缺少内嵌视频数据: ${media.mediaKey}`);
+    }
+    const label =
+      media.altText === undefined
+        ? ''
+        : ` aria-label="${escapeHTMLText(media.altText)}"`;
+    return `<figure class="capture-media-item capture-media-video">
+  <capture-video id="capture-video-${escapeHTMLText(media.mediaKey)}"${label}></capture-video>
+</figure>`;
+  }
   const alt =
     media.altText === undefined
       ? ''
       : ` alt="${escapeHTMLText(media.altText)}"`;
-  return `<figure class="capture-media-item${marker ? ' capture-media-video' : ''}">
+  return `<figure class="capture-media-item">
   <capture-image ref="${escapeHTMLText(media.mediaKey)}"${alt}></capture-image>
-  ${marker ? `<figcaption class="capture-media-marker">${marker}</figcaption>` : ''}
 </figure>`;
 }
 
 export function renderTweet(
   tweetResult: Record<string, unknown>,
   depth: number,
-  groupRefs: ReadonlyMap<string, string> = new Map()
+  groupRefs: ReadonlyMap<string, string> = new Map(),
+  videos: Readonly<Record<string, VideoEntry>> = {}
 ): string {
   const author = extractAuthor(tweetResult);
   const createdAt = tweetCreatedAt(tweetResult);
@@ -712,10 +1067,12 @@ export function renderTweet(
   for (const media of mediaItems) {
     const groupKey = groupRefs.get(media.mediaKey);
     if (groupKey === undefined) {
-      renderedMedia.push(renderMedia(media));
+      renderedMedia.push(renderMedia(media, videos[media.mediaKey]));
     } else if (!seenGroups.has(groupKey)) {
       seenGroups.add(groupKey);
-      renderedMedia.push(renderMedia({ ...media, mediaKey: groupKey }));
+      renderedMedia.push(
+        renderMedia({ ...media, mediaKey: groupKey }, videos[groupKey])
+      );
     }
   }
   const mediaHTML =
@@ -731,7 +1088,8 @@ export function renderTweet(
             : `<blockquote class="capture-quoted">${renderTweet(
                 quoted,
                 depth + 1,
-                groupRefs
+                groupRefs,
+                videos
               )}</blockquote>`;
         })()
       : '';
@@ -777,7 +1135,8 @@ export function renderDocument(
   tweetResult: Record<string, unknown>,
   rawResponse: string,
   images: Record<string, ImageEntry>,
-  groupRefs: ReadonlyMap<string, string> = new Map()
+  groupRefs: ReadonlyMap<string, string> = new Map(),
+  videos: Readonly<Record<string, VideoEntry>> = {}
 ): string {
   const author = extractAuthor(tweetResult);
   const createdAt = tweetCreatedAt(tweetResult);
@@ -850,15 +1209,15 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; color: #0f1
 .capture-media { display: flex; flex-wrap: wrap; gap: 8px; }
 .capture-media-item { margin: 0; position: relative; max-width: 100%; }
 .capture-media-item img { display: block; max-width: 100%; border-radius: 12px; }
-.capture-media-video capture-image { display: block; }
-.capture-media-marker { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+.capture-media-video capture-video { display: block; }
+.capture-media-video video { display: block; max-width: 100%; border-radius: 12px; background: #000; }
 .capture-quoted { border-left: 4px solid #cfd9de; margin: 12px 0; padding: 0 12px; }
 .capture-translate-label { display: block; margin-bottom: 8px; color: #536471; font-size: 13px; }
 </style>
 </head>
 <body>
 <main>
-${renderTweet(tweetResult, 0, groupRefs)}
+${renderTweet(tweetResult, 0, groupRefs, videos)}
 </main>
 <script type="application/json" id="twitter-capture-raw">
 ${prettifyResponseText(rawResponse)}
@@ -866,9 +1225,13 @@ ${prettifyResponseText(rawResponse)}
 <script type="application/json" id="twitter-capture-images">
 ${serializeJSONPretty(images)}
 </script>
+<script type="application/json" id="twitter-capture-videos">
+${serializeJSONPretty(videos)}
+</script>
 <script>
 (() => {
   const images = JSON.parse(document.getElementById('twitter-capture-images')?.textContent ?? '{}');
+  const videos = JSON.parse(document.getElementById('twitter-capture-videos')?.textContent ?? '{}');
   class CaptureImage extends HTMLElement {
     connectedCallback() {
       const ref = this.getAttribute('ref');
@@ -883,6 +1246,34 @@ ${serializeJSONPretty(images)}
     }
   }
   customElements.define('capture-image', CaptureImage);
+  class CaptureVideo extends HTMLElement {
+    connectedCallback() {
+      const prefix = 'capture-video-';
+      if (!this.id.startsWith(prefix)) {
+        return;
+      }
+      const entry = videos[this.id.slice(prefix.length)];
+      if (entry === undefined) {
+        return;
+      }
+      const video = document.createElement('video');
+      video.src = entry.data;
+      video.controls = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      const label = this.getAttribute('aria-label');
+      if (label !== null) {
+        video.setAttribute('aria-label', label);
+      }
+      if (entry.type === 'animated_gif') {
+        video.loop = true;
+        video.muted = true;
+      }
+      this.append(video);
+    }
+  }
+  customElements.define('capture-video', CaptureVideo);
 })();
 </script>
 </body>

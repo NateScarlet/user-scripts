@@ -6,7 +6,7 @@
 // @include  https://twitter.com/*
 // @grant    unsafeWindow
 // @run-at   document-start
-// @version   2026.11.04+64652cb3
+// @version   2027.01.01+5ddfca0b
 // ==/UserScript==
 
 "use strict";
@@ -255,6 +255,42 @@
     const quotedStatusResult = tweetResult.quoted_status_result;
     return isPlainObject(quotedStatusResult) ? normalizeTweetResult(quotedStatusResult.result) : void 0;
   }
+  function extractVideoVariantURLs(item) {
+    const videoInfo = isPlainObject(item.video_info) ? item.video_info : void 0;
+    if (!Array.isArray(videoInfo?.variants)) {
+      return {};
+    }
+    let videoUrl;
+    let videoBitrate = -Infinity;
+    let hlsUrl;
+    let hlsBitrate = -Infinity;
+    for (const variant of videoInfo.variants) {
+      if (!isPlainObject(variant)) {
+        continue;
+      }
+      const url = asString(variant.url);
+      const contentType = asString(variant.content_type)?.toLowerCase();
+      if (url === void 0 || contentType === void 0) {
+        continue;
+      }
+      const bitrate = typeof variant.bitrate === "number" && Number.isFinite(variant.bitrate) ? variant.bitrate : -Infinity;
+      if (contentType === "video/mp4") {
+        if (bitrate > videoBitrate) {
+          videoBitrate = bitrate;
+          videoUrl = url;
+        }
+      } else if (contentType === "application/x-mpegurl") {
+        if (hlsUrl === void 0 || bitrate > hlsBitrate) {
+          hlsBitrate = bitrate;
+          hlsUrl = url;
+        }
+      }
+    }
+    return {
+      ...videoUrl === void 0 ? {} : { videoUrl },
+      ...hlsUrl === void 0 ? {} : { hlsUrl }
+    };
+  }
   function extractMedia(tweetResult) {
     const legacy = tweetResult.legacy;
     if (!isPlainObject(legacy)) {
@@ -279,6 +315,7 @@
         continue;
       }
       const type = asString(item.type) ?? "photo";
+      const isVideoType = type === "video" || type === "animated_gif";
       const originalInfo = isPlainObject(item.original_info) ? item.original_info : void 0;
       const width = typeof originalInfo?.width === "number" ? originalInfo.width : void 0;
       const height = typeof originalInfo?.height === "number" ? originalInfo.height : void 0;
@@ -287,6 +324,10 @@
         mediaKey,
         url: originalMediaURL(mediaUrlHttps, type),
         type,
+        ...isVideoType ? {
+          posterUrl: mediaUrlHttps,
+          ...extractVideoVariantURLs(item)
+        } : {},
         altText: altTextRaw === void 0 ? void 0 : decodeHTMLText(altTextRaw),
         width,
         height,
@@ -301,17 +342,17 @@
     const groups = [];
     let current = [];
     for (const item of items) {
-      const canJoin = current.length > 0 && item.displayUrl !== void 0 && item.width !== void 0 && item.height !== void 0 && item.displayUrl === current[0].displayUrl && Math.abs((current[0].width ?? 0) - item.width) <= 1 && Math.abs((current[0].height ?? 0) - item.height) <= 1;
+      const canJoin = item.type === "photo" && current[0]?.type === "photo" && item.displayUrl !== void 0 && item.width !== void 0 && item.height !== void 0 && item.displayUrl === current[0].displayUrl && Math.abs((current[0].width ?? 0) - item.width) <= 1 && Math.abs((current[0].height ?? 0) - item.height) <= 1;
       if (canJoin) {
         current.push(item);
       } else {
-        if (current.length >= 2) {
+        if (current.length >= 2 && current[0]?.type === "photo") {
           groups.push(current);
         }
         current = [item];
       }
     }
-    if (current.length >= 2) {
+    if (current.length >= 2 && current[0]?.type === "photo") {
       groups.push(current);
     }
     return groups;
@@ -388,6 +429,212 @@
     }
     return items;
   }
+  function normalizeVideoResourceURL(url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+        return void 0;
+      }
+      return `${parsed.origin}${parsed.pathname}`;
+    } catch {
+      return void 0;
+    }
+  }
+  function resolveResourceURL(uri, baseURL) {
+    try {
+      return new URL(uri, baseURL).href;
+    } catch {
+      return void 0;
+    }
+  }
+  function parseAttributeList(input) {
+    const attributes = /* @__PURE__ */ new Map();
+    const pattern = /([A-Z0-9-]+)=("[^"]*"|[^,]*)/g;
+    for (const match of input.matchAll(pattern)) {
+      const name = match[1];
+      let value = match[2];
+      if (name === void 0 || value === void 0) {
+        continue;
+      }
+      if (value.startsWith('"') && value.endsWith('"')) {
+        value = value.slice(1, -1);
+      }
+      attributes.set(name, value);
+    }
+    return attributes;
+  }
+  function selectHlsMediaPlaylistURL(text, playlistURL) {
+    let sawStreamInfo = false;
+    let pendingBandwidth;
+    let bestBandwidth = -Infinity;
+    let bestURL;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (line === "") {
+        continue;
+      }
+      if (line.startsWith("#EXT-X-STREAM-INF:")) {
+        sawStreamInfo = true;
+        const attributes = parseAttributeList(
+          line.slice("#EXT-X-STREAM-INF:".length)
+        );
+        const bandwidth = Number(attributes.get("BANDWIDTH"));
+        pendingBandwidth = Number.isFinite(bandwidth) ? bandwidth : void 0;
+        continue;
+      }
+      if (line.startsWith("#")) {
+        continue;
+      }
+      if (pendingBandwidth !== void 0 && pendingBandwidth > bestBandwidth) {
+        const resolved = resolveResourceURL(line, playlistURL);
+        if (resolved !== void 0) {
+          bestBandwidth = pendingBandwidth;
+          bestURL = resolved;
+        }
+      }
+      pendingBandwidth = void 0;
+    }
+    return sawStreamInfo ? bestURL : playlistURL;
+  }
+  function parseHlsMediaPartURLs(text, playlistURL) {
+    if (!text.startsWith("#EXTM3U") || !/^#EXT-X-ENDLIST\s*$/m.test(text)) {
+      return void 0;
+    }
+    const parts = [];
+    let hasMap = false;
+    let segmentCount = 0;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (line === "") {
+        continue;
+      }
+      if (line.startsWith("#EXT-X-MAP:")) {
+        const uri = parseAttributeList(line.slice("#EXT-X-MAP:".length)).get(
+          "URI"
+        );
+        const resolved2 = uri === void 0 ? void 0 : resolveResourceURL(uri, playlistURL);
+        if (resolved2 === void 0) {
+          return void 0;
+        }
+        parts.push(resolved2);
+        hasMap = true;
+        continue;
+      }
+      if (line.startsWith("#EXT-X-KEY:")) {
+        const method = parseAttributeList(line.slice("#EXT-X-KEY:".length)).get("METHOD")?.toUpperCase();
+        if (method !== "NONE") {
+          return void 0;
+        }
+        continue;
+      }
+      if (line.startsWith("#EXT-X-BYTERANGE:")) {
+        return void 0;
+      }
+      if (line.startsWith("#")) {
+        continue;
+      }
+      const resolved = resolveResourceURL(line, playlistURL);
+      if (resolved === void 0) {
+        return void 0;
+      }
+      parts.push(resolved);
+      segmentCount += 1;
+    }
+    return hasMap && segmentCount > 0 ? parts : void 0;
+  }
+  function assembleCapturedVideo(media, resources) {
+    const failures = resources.failures;
+    const failureOf = (key) => key === void 0 ? void 0 : failures?.get(key);
+    if (media.videoUrl !== void 0) {
+      const key = normalizeVideoResourceURL(media.videoUrl);
+      const bytes = key === void 0 ? void 0 : resources.media.get(key);
+      if (bytes !== void 0 && bytes.byteLength > 0) {
+        return { parts: [bytes], mimeType: "video/mp4" };
+      }
+      if (media.hlsUrl === void 0) {
+        const failure = failureOf(key);
+        if (failure !== void 0) {
+          throw new Error(`视频资源不可用: ${failure}`);
+        }
+      }
+    }
+    if (media.hlsUrl === void 0) {
+      return void 0;
+    }
+    const masterKey = normalizeVideoResourceURL(media.hlsUrl);
+    const masterText = masterKey === void 0 ? void 0 : resources.playlists.get(masterKey);
+    if (masterText === void 0) {
+      const failure = failureOf(masterKey);
+      if (failure !== void 0) {
+        throw new Error(`视频播放列表不可用: ${failure}`);
+      }
+      return void 0;
+    }
+    const mediaPlaylistURL = selectHlsMediaPlaylistURL(masterText, media.hlsUrl);
+    if (mediaPlaylistURL === void 0) {
+      throw new Error("HLS 主播放列表不是可保存的点播视频");
+    }
+    const mediaPlaylistKey = normalizeVideoResourceURL(mediaPlaylistURL);
+    const mediaPlaylistText = mediaPlaylistKey === void 0 ? void 0 : resources.playlists.get(mediaPlaylistKey);
+    if (mediaPlaylistText === void 0) {
+      const failure = failureOf(mediaPlaylistKey);
+      if (failure !== void 0) {
+        throw new Error(`视频播放列表不可用: ${failure}`);
+      }
+      return void 0;
+    }
+    const partURLs = parseHlsMediaPartURLs(mediaPlaylistText, mediaPlaylistURL);
+    if (partURLs === void 0) {
+      throw new Error("HLS 媒体播放列表不是可保存的点播视频");
+    }
+    const parts = [];
+    for (const partURL of partURLs) {
+      const key = normalizeVideoResourceURL(partURL);
+      const bytes = key === void 0 ? void 0 : resources.media.get(key);
+      if (bytes === void 0 || bytes.byteLength === 0) {
+        const failure = failureOf(key);
+        if (failure !== void 0) {
+          throw new Error(`视频分片不可用: ${failure}`);
+        }
+        return void 0;
+      }
+      parts.push(bytes);
+    }
+    return { parts, mimeType: "video/mp4" };
+  }
+  function hasVideoSource(media) {
+    return media.videoUrl !== void 0 || media.hlsUrl !== void 0;
+  }
+  async function waitForVideoEntries(mediaItems, waiter) {
+    const pending = /* @__PURE__ */ new Map();
+    for (const media of mediaItems) {
+      if (hasVideoSource(media)) {
+        pending.set(media.mediaKey, media);
+      }
+    }
+    const entries = {};
+    while (pending.size > 0) {
+      if (!waiter.isActive()) {
+        return void 0;
+      }
+      let progressed = false;
+      for (const media of [...pending.values()]) {
+        if (!waiter.isActive()) {
+          return void 0;
+        }
+        const entry = await waiter.attempt(media);
+        if (entry !== void 0) {
+          entries[media.mediaKey] = entry;
+          pending.delete(media.mediaKey);
+          progressed = true;
+        }
+      }
+      if (pending.size > 0 && !progressed) {
+        await waiter.wait();
+      }
+    }
+    return entries;
+  }
   function pad2(value) {
     return String(value).padStart(2, "0");
   }
@@ -435,15 +682,22 @@
     const excerpt = text.replace(/https?:\/\/[^\s<]+/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
     return `${prefix} 在 X 上：${excerpt || "（无正文）"}`;
   }
-  function renderMedia(media) {
-    const marker = media.type === "video" ? "视频" : media.type === "animated_gif" ? "GIF" : "";
+  function renderMedia(media, video) {
+    if (media.type === "video" || media.type === "animated_gif") {
+      if (video === void 0) {
+        throw new Error(`视频缺少内嵌视频数据: ${media.mediaKey}`);
+      }
+      const label = media.altText === void 0 ? "" : ` aria-label="${escapeHTMLText(media.altText)}"`;
+      return `<figure class="capture-media-item capture-media-video">
+  <capture-video id="capture-video-${escapeHTMLText(media.mediaKey)}"${label}></capture-video>
+</figure>`;
+    }
     const alt = media.altText === void 0 ? "" : ` alt="${escapeHTMLText(media.altText)}"`;
-    return `<figure class="capture-media-item${marker ? " capture-media-video" : ""}">
+    return `<figure class="capture-media-item">
   <capture-image ref="${escapeHTMLText(media.mediaKey)}"${alt}></capture-image>
-  ${marker ? `<figcaption class="capture-media-marker">${marker}</figcaption>` : ""}
 </figure>`;
   }
-  function renderTweet(tweetResult, depth, groupRefs = /* @__PURE__ */ new Map()) {
+  function renderTweet(tweetResult, depth, groupRefs = /* @__PURE__ */ new Map(), videos = {}) {
     const author = extractAuthor(tweetResult);
     const createdAt = tweetCreatedAt(tweetResult);
     const text = tweetText(tweetResult);
@@ -469,10 +723,12 @@
     for (const media of mediaItems) {
       const groupKey = groupRefs.get(media.mediaKey);
       if (groupKey === void 0) {
-        renderedMedia.push(renderMedia(media));
+        renderedMedia.push(renderMedia(media, videos[media.mediaKey]));
       } else if (!seenGroups.has(groupKey)) {
         seenGroups.add(groupKey);
-        renderedMedia.push(renderMedia({ ...media, mediaKey: groupKey }));
+        renderedMedia.push(
+          renderMedia({ ...media, mediaKey: groupKey }, videos[groupKey])
+        );
       }
     }
     const mediaHTML = renderedMedia.length === 0 ? "" : `<div class="capture-media">${renderedMedia.join("")}</div>`;
@@ -481,7 +737,8 @@
       return quoted === void 0 ? "" : `<blockquote class="capture-quoted">${renderTweet(
         quoted,
         depth + 1,
-        groupRefs
+        groupRefs,
+        videos
       )}</blockquote>`;
     })() : "";
     return `<article class="capture-tweet">
@@ -511,7 +768,7 @@
       return escapeJSONText(text);
     }
   }
-  function renderDocument(tweetResult, rawResponse, images, groupRefs = /* @__PURE__ */ new Map()) {
+  function renderDocument(tweetResult, rawResponse, images, groupRefs = /* @__PURE__ */ new Map(), videos = {}) {
     const author = extractAuthor(tweetResult);
     const createdAt = tweetCreatedAt(tweetResult);
     const text = tweetText(tweetResult);
@@ -571,15 +828,15 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; color: #0f1
 .capture-media { display: flex; flex-wrap: wrap; gap: 8px; }
 .capture-media-item { margin: 0; position: relative; max-width: 100%; }
 .capture-media-item img { display: block; max-width: 100%; border-radius: 12px; }
-.capture-media-video capture-image { display: block; }
-.capture-media-marker { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+.capture-media-video capture-video { display: block; }
+.capture-media-video video { display: block; max-width: 100%; border-radius: 12px; background: #000; }
 .capture-quoted { border-left: 4px solid #cfd9de; margin: 12px 0; padding: 0 12px; }
 .capture-translate-label { display: block; margin-bottom: 8px; color: #536471; font-size: 13px; }
 </style>
 </head>
 <body>
 <main>
-${renderTweet(tweetResult, 0, groupRefs)}
+${renderTweet(tweetResult, 0, groupRefs, videos)}
 </main>
 <script type="application/json" id="twitter-capture-raw">
 ${prettifyResponseText(rawResponse)}
@@ -587,9 +844,13 @@ ${prettifyResponseText(rawResponse)}
 <script type="application/json" id="twitter-capture-images">
 ${serializeJSONPretty(images)}
 <\/script>
+<script type="application/json" id="twitter-capture-videos">
+${serializeJSONPretty(videos)}
+<\/script>
 <script>
 (() => {
   const images = JSON.parse(document.getElementById('twitter-capture-images')?.textContent ?? '{}');
+  const videos = JSON.parse(document.getElementById('twitter-capture-videos')?.textContent ?? '{}');
   class CaptureImage extends HTMLElement {
     connectedCallback() {
       const ref = this.getAttribute('ref');
@@ -604,6 +865,34 @@ ${serializeJSONPretty(images)}
     }
   }
   customElements.define('capture-image', CaptureImage);
+  class CaptureVideo extends HTMLElement {
+    connectedCallback() {
+      const prefix = 'capture-video-';
+      if (!this.id.startsWith(prefix)) {
+        return;
+      }
+      const entry = videos[this.id.slice(prefix.length)];
+      if (entry === undefined) {
+        return;
+      }
+      const video = document.createElement('video');
+      video.src = entry.data;
+      video.controls = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      const label = this.getAttribute('aria-label');
+      if (label !== null) {
+        video.setAttribute('aria-label', label);
+      }
+      if (entry.type === 'animated_gif') {
+        video.loop = true;
+        video.muted = true;
+      }
+      this.append(video);
+    }
+  }
+  customElements.define('capture-video', CaptureVideo);
 })();
 <\/script>
 </body>
@@ -622,8 +911,10 @@ ${serializeJSONPretty(images)}
   }
   var CAPTURE_TIMEOUT_MS = 1e4;
   var HINT_AUTO_DISMISS_MS = 8e3;
+  var VIDEO_CAPTURE_POLL_MS = 250;
   var currentTweetId;
   var capturedTweetId;
+  var captureRun = 0;
   var captureTimer;
   function onURLChange() {
     const tweetId = matchTweetId(location.pathname);
@@ -631,8 +922,10 @@ ${serializeJSONPretty(images)}
       return;
     }
     currentTweetId = tweetId;
+    captureRun += 1;
     capturedTweetId = void 0;
     clearCaptureTimer();
+    resetVideoResources();
     if (tweetId === void 0) {
       captureLog("离开推文详情页", location.pathname);
       return;
@@ -649,6 +942,65 @@ ${serializeJSONPretty(images)}
       captureTimer = void 0;
     }
   }
+  var videoResources = {
+    playlists: /* @__PURE__ */ new Map(),
+    media: /* @__PURE__ */ new Map(),
+    failures: /* @__PURE__ */ new Map()
+  };
+  var videoScopes = /* @__PURE__ */ new Set();
+  function resetVideoResources() {
+    videoResources.playlists.clear();
+    videoResources.media.clear();
+    videoResources.failures.clear();
+    videoScopes.clear();
+  }
+  function parseVideoResourceURL(url) {
+    const key = normalizeVideoResourceURL(url);
+    return key === void 0 ? void 0 : new URL(key);
+  }
+  function isVideoTwimgURL(url) {
+    return parseVideoResourceURL(url)?.hostname === "video.twimg.com";
+  }
+  function videoCaptureScope(url) {
+    const parsed = parseVideoResourceURL(url);
+    if (parsed === void 0 || parsed.hostname !== "video.twimg.com") {
+      return void 0;
+    }
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (segments[0] === "amplify_video" && segments[1] !== void 0) {
+      return `${parsed.origin}/amplify_video/${segments[1]}/`;
+    }
+    return `${parsed.origin}${parsed.pathname}`;
+  }
+  function armVideoScopes(mediaItems) {
+    videoScopes.clear();
+    for (const media of mediaItems) {
+      for (const url of [media.videoUrl, media.hlsUrl]) {
+        if (url === void 0) {
+          continue;
+        }
+        const scope = videoCaptureScope(url);
+        if (scope !== void 0) {
+          videoScopes.add(scope);
+        }
+      }
+    }
+  }
+  function isScopedVideoKey(key) {
+    for (const scope of videoScopes) {
+      if (scope.endsWith("/") ? key.startsWith(scope) : key === scope) {
+        return true;
+      }
+    }
+    return false;
+  }
+  function isScopedVideoURL(url) {
+    const parsed = parseVideoResourceURL(url);
+    if (parsed === void 0 || parsed.hostname !== "video.twimg.com") {
+      return false;
+    }
+    return isScopedVideoKey(`${parsed.origin}${parsed.pathname}`);
+  }
   function readXHRBody(xhr) {
     if (xhr.responseType === "" || xhr.responseType === "text") {
       return xhr.responseText;
@@ -663,6 +1015,71 @@ ${serializeJSONPretty(images)}
     }
     captureLog("响应类型不是文本，跳过", xhr.responseType);
     return void 0;
+  }
+  function captureVideoXHRError(url) {
+    const parsed = parseVideoResourceURL(url);
+    if (parsed === void 0) {
+      return;
+    }
+    const key = `${parsed.origin}${parsed.pathname}`;
+    if (isScopedVideoKey(key)) {
+      videoResources.failures.set(key, "网络请求失败");
+    }
+  }
+  function captureVideoXHR(url, xhr) {
+    const parsed = parseVideoResourceURL(url);
+    if (parsed === void 0) {
+      return;
+    }
+    const key = `${parsed.origin}${parsed.pathname}`;
+    if (!isScopedVideoKey(key)) {
+      return;
+    }
+    if (xhr.status !== 200) {
+      if (xhr.status === 0 || xhr.status >= 400) {
+        videoResources.failures.set(key, `HTTP ${xhr.status}`);
+      }
+      return;
+    }
+    const pathname = parsed.pathname;
+    if (pathname.endsWith(".m3u8")) {
+      if (xhr.responseType !== "" && xhr.responseType !== "text") {
+        return;
+      }
+      const text = xhr.responseText;
+      if (text.length > 0) {
+        videoResources.playlists.set(key, text);
+        videoResources.failures.delete(key);
+      } else {
+        videoResources.failures.set(key, "播放列表为空");
+      }
+      return;
+    }
+    if (xhr.responseType === "arraybuffer") {
+      const response = xhr.response;
+      if (response === null || typeof response.byteLength !== "number" || response.byteLength === 0) {
+        videoResources.failures.set(key, "视频分片为空");
+        return;
+      }
+      videoResources.media.set(key, new Uint8Array(response));
+      videoResources.failures.delete(key);
+      return;
+    }
+    if (xhr.responseType === "blob") {
+      const response = xhr.response;
+      if (response === null) {
+        videoResources.failures.set(key, "视频分片为空");
+        return;
+      }
+      void response.arrayBuffer().then((buffer) => {
+        if (buffer.byteLength === 0) {
+          videoResources.failures.set(key, "视频分片为空");
+          return;
+        }
+        videoResources.media.set(key, new Uint8Array(buffer));
+        videoResources.failures.delete(key);
+      });
+    }
   }
   function hookNetwork() {
     try {
@@ -681,6 +1098,14 @@ ${serializeJSONPretty(images)}
             }
           });
         }
+        if (isVideoTwimgURL(urlString)) {
+          this.addEventListener("load", () => {
+            captureVideoXHR(urlString, this);
+          });
+          this.addEventListener("error", () => {
+            captureVideoXHRError(urlString);
+          });
+        }
         Reflect.apply(originalOpen, this, [method, url, ...rest]);
       });
       return true;
@@ -688,6 +1113,43 @@ ${serializeJSONPretty(images)}
       console.error(LOG_PREFIX, "网络挂钩安装失败", err);
       return false;
     }
+  }
+  function isDirectVideoURL(value) {
+    const parsed = parseVideoResourceURL(value);
+    return parsed !== void 0 && parsed.hostname === "video.twimg.com" && parsed.pathname.endsWith(".mp4");
+  }
+  function enableVideoCORS(element, source) {
+    if (!isDirectVideoURL(source) || !isScopedVideoURL(source) || element.crossOrigin !== null) {
+      return;
+    }
+    element.crossOrigin = "anonymous";
+  }
+  function hookVideoSources() {
+    const mediaProto = pageWindow.HTMLMediaElement.prototype;
+    const srcDescriptor = Object.getOwnPropertyDescriptor(mediaProto, "src");
+    if (srcDescriptor?.get === void 0 || srcDescriptor.set === void 0) {
+      throw new Error("无法挂钩 HTMLMediaElement.src");
+    }
+    const originalGet = srcDescriptor.get;
+    const originalSet = srcDescriptor.set;
+    Object.defineProperty(mediaProto, "src", {
+      configurable: srcDescriptor.configurable,
+      enumerable: srcDescriptor.enumerable,
+      get: exportToPage(function() {
+        return originalGet.call(this);
+      }),
+      set: exportToPage(function(value) {
+        enableVideoCORS(this, value);
+        originalSet.call(this, value);
+      })
+    });
+    const originalSetAttribute = mediaProto.setAttribute;
+    mediaProto.setAttribute = exportToPage(function(name, value) {
+      if (typeof value === "string" && name.toLowerCase() === "src") {
+        enableVideoCORS(this, value);
+      }
+      originalSetAttribute.call(this, name, value);
+    });
   }
   function hookHistory() {
     try {
@@ -738,10 +1200,15 @@ ${serializeJSONPretty(images)}
       return;
     }
     capturedTweetId = tweetId;
+    armVideoScopes(collectMediaItems(tweetResult));
     clearCaptureTimer();
     captureLog("开始捕获推文", tweetId);
-    void captureTweet(tweetResult, body).catch((err) => {
+    const run = captureRun;
+    void captureTweet(tweetResult, body, run).catch((err) => {
       console.error(LOG_PREFIX, "捕获失败", err);
+      if (run === captureRun) {
+        showCaptureHint("未能完整保存当前推文，未下载 HTML 文件。请稍后重试。");
+      }
     });
   }
   async function fetchImage(media) {
@@ -764,9 +1231,200 @@ ${serializeJSONPretty(images)}
       reader.addEventListener("load", () => resolve(String(reader.result)));
       reader.addEventListener(
         "error",
-        () => reject(reader.error ?? new Error("读取图片失败"))
+        () => reject(reader.error ?? new Error("读取数据失败"))
       );
       reader.readAsDataURL(blob);
+    });
+  }
+  function waitDelay(ms) {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+  }
+  function videoEntryType(media) {
+    return media.type === "animated_gif" ? "animated_gif" : "video";
+  }
+  function videoPosterKey(media) {
+    return normalizeVideoResourceURL(
+      media.posterUrl ?? media.url.replace(/:orig$/, "")
+    );
+  }
+  function findMediaVideoElement(media) {
+    const posterKey = videoPosterKey(media);
+    if (posterKey === void 0) {
+      return void 0;
+    }
+    for (const video of Array.from(
+      pageWindow.document.querySelectorAll("video")
+    )) {
+      if (video.poster !== "" && normalizeVideoResourceURL(video.poster) === posterKey) {
+        return video;
+      }
+    }
+    return void 0;
+  }
+  function isDirectElementMatch(media, video) {
+    if (media.videoUrl === void 0) {
+      return false;
+    }
+    const selectedKey = normalizeVideoResourceURL(media.videoUrl);
+    return selectedKey !== void 0 && normalizeVideoResourceURL(video.currentSrc || video.src) === selectedKey;
+  }
+  function isFullyBuffered(video) {
+    const duration = video.duration;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return false;
+    }
+    const buffered = video.buffered;
+    if (buffered.length === 0) {
+      return false;
+    }
+    let coveredUntil = 0;
+    for (let i = 0; i < buffered.length; i += 1) {
+      const start = buffered.start(i);
+      const end = buffered.end(i);
+      if (start > coveredUntil + 0.1) {
+        return false;
+      }
+      if (end > coveredUntil) {
+        coveredUntil = end;
+      }
+    }
+    return buffered.start(0) <= 0.1 && coveredUntil >= duration - 0.1;
+  }
+  async function recordBufferedVideo(video) {
+    if (typeof pageWindow.MediaRecorder === "undefined" || !Number.isFinite(video.duration) || video.duration <= 0) {
+      throw new Error("当前浏览器无法录制直接播放的视频");
+    }
+    const capturable = video;
+    if (typeof capturable.captureStream !== "function") {
+      throw new Error("当前浏览器无法从视频元素取得录制流");
+    }
+    const mimeType = [
+      "video/mp4",
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm"
+    ].find((candidate) => pageWindow.MediaRecorder.isTypeSupported(candidate));
+    if (mimeType === void 0) {
+      throw new Error("当前浏览器没有可用的视频录制格式");
+    }
+    const previousLoop = video.loop;
+    const previousTime = video.currentTime;
+    const wasPaused = video.paused;
+    const chunks = [];
+    let ended = false;
+    let stream;
+    let recorder;
+    let stopped;
+    try {
+      stream = capturable.captureStream();
+      const activeRecorder = new pageWindow.MediaRecorder(stream, { mimeType });
+      recorder = activeRecorder;
+      stopped = new Promise((resolve) => {
+        activeRecorder.addEventListener("stop", () => resolve(), { once: true });
+      });
+      activeRecorder.addEventListener("dataavailable", (event) => {
+        if (event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      });
+      const reachedEnd = new Promise((resolve) => {
+        video.addEventListener(
+          "ended",
+          () => {
+            ended = true;
+            resolve();
+          },
+          { once: true }
+        );
+      });
+      video.loop = false;
+      video.currentTime = 0;
+      activeRecorder.start();
+      await video.play();
+      await Promise.race([reachedEnd, waitDelay(video.duration * 1e3 + 5e3)]);
+    } finally {
+      if (recorder !== void 0 && recorder.state !== "inactive") {
+        recorder.stop();
+        if (stopped !== void 0) {
+          await stopped;
+        }
+      }
+      stream?.getTracks().forEach((track) => track.stop());
+      video.loop = previousLoop;
+      video.currentTime = previousTime;
+      if (wasPaused) {
+        video.pause();
+      } else {
+        void video.play();
+      }
+    }
+    if (!ended || chunks.length === 0) {
+      throw new Error("视频录制未完成");
+    }
+    return new Blob(chunks, { type: mimeType });
+  }
+  function partsToDataURL(parts, mimeType) {
+    const buffers = parts.map((part) => {
+      const buffer = new ArrayBuffer(part.byteLength);
+      new Uint8Array(buffer).set(part);
+      return buffer;
+    });
+    return blobToDataURL(new Blob(buffers, { type: mimeType }));
+  }
+  async function captureVideoEntry(media) {
+    const assembled = assembleCapturedVideo(media, videoResources);
+    if (assembled !== void 0) {
+      const entry2 = {
+        type: videoEntryType(media),
+        data: await partsToDataURL(assembled.parts, assembled.mimeType)
+      };
+      captureLog(
+        "已取得视频数据",
+        media.mediaKey,
+        assembled.parts.reduce((sum, part) => sum + part.byteLength, 0),
+        "字节"
+      );
+      return entry2;
+    }
+    if (media.videoUrl === void 0) {
+      return void 0;
+    }
+    const video = findMediaVideoElement(media);
+    if (video === void 0) {
+      return void 0;
+    }
+    const directMatch = isDirectElementMatch(media, video);
+    if (directMatch && video.error !== null) {
+      throw new Error(`页面视频加载失败（错误码 ${video.error.code}）`);
+    }
+    if (!directMatch || !isFullyBuffered(video)) {
+      return void 0;
+    }
+    captureLog(
+      "从页面缓冲录制视频",
+      media.mediaKey,
+      `${video.duration.toFixed(1)}s`
+    );
+    const blob = await recordBufferedVideo(video);
+    const entry = {
+      type: videoEntryType(media),
+      data: await blobToDataURL(blob)
+    };
+    captureLog("已录制视频", media.mediaKey, blob.size, "字节", blob.type);
+    return entry;
+  }
+  async function captureVideoEntries(mediaItems, isActive) {
+    const videoCount = mediaItems.filter(hasVideoSource).length;
+    if (videoCount === 0) {
+      return {};
+    }
+    captureLog("等待页面加载视频数据", videoCount, "个");
+    return waitForVideoEntries(mediaItems, {
+      attempt: captureVideoEntry,
+      wait: () => waitDelay(VIDEO_CAPTURE_POLL_MS),
+      isActive
     });
   }
   function loadImage(src) {
@@ -868,15 +1526,23 @@ ${serializeJSONPretty(images)}
     const title = document.title.replace(/[\\/:*?"<>|]/g, "_").trim();
     return `${tweetId} ${title}${date}.html`;
   }
-  async function captureTweet(tweetResult, rawResponse) {
+  async function captureTweet(tweetResult, rawResponse, run) {
+    const isActive = () => run === captureRun;
     const mediaItems = collectMediaItems(tweetResult);
     captureLog("抓取媒体图片", mediaItems.length, "张");
     const images = {};
-    await Promise.all(
-      mediaItems.map(async (media) => {
-        images[media.mediaKey] = await fetchImage(media);
-      })
-    );
+    const [videos] = await Promise.all([
+      captureVideoEntries(mediaItems, isActive),
+      Promise.all(
+        mediaItems.map(async (media) => {
+          images[media.mediaKey] = await fetchImage(media);
+        })
+      )
+    ]);
+    if (videos === void 0 || !isActive()) {
+      captureLog("推文已切换，取消本次保存");
+      return;
+    }
     const groups = groupSlicedMedia(mediaItems);
     const groupRefs = /* @__PURE__ */ new Map();
     for (const group of groups) {
@@ -895,20 +1561,27 @@ ${serializeJSONPretty(images)}
       images[groupKey] = { data: stitched };
       captureLog("已拼合分片全景图", groupKey);
     }
-    const html = renderDocument(tweetResult, rawResponse, images, groupRefs);
+    if (!isActive()) {
+      captureLog("推文已切换，取消本次保存");
+      return;
+    }
+    const html = renderDocument(
+      tweetResult,
+      rawResponse,
+      images,
+      groupRefs,
+      videos
+    );
     captureLog("生成 HTML", `${html.length} 字节`);
     const filename = makeFilename(tweetResult);
     downloadFile(new Blob([html], { type: "text/html" }), filename);
     const tweetId = tweetIdOf(tweetResult) ?? "";
     captureLog("已保存为 HTML", tweetId, filename);
   }
-  function showCaptureHint() {
-    captureLog(
-      "等待超时（10 秒）未捕获到推文数据，显示页面提示",
-      location.pathname
-    );
+  function showCaptureHint(message = "未能捕获到推文数据（可能内容受限或加载超时）") {
+    captureLog("显示页面提示", message, location.pathname);
     const hint = document.createElement("div");
-    hint.textContent = "未能捕获到推文数据（可能内容受限或加载超时）";
+    hint.textContent = message;
     Object.assign(hint.style, {
       position: "fixed",
       top: "16px",
@@ -927,11 +1600,13 @@ ${serializeJSONPretty(images)}
     window.setTimeout(() => hint.remove(), HINT_AUTO_DISMISS_MS);
   }
   var xhrHooked = hookNetwork();
+  hookVideoSources();
   hookHistory();
   onURLChange();
   captureLog(
     "脚本已启动",
     location.href,
-    `xhr=${xhrHooked ? "已挂钩" : "未挂钩"}`
+    `xhr=${xhrHooked ? "已挂钩" : "未挂钩"}`,
+    "video=已挂钩"
   );
 })();
